@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Verify OTP & Reset Password - QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f5f7fa; display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 16px; }
+        .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 24px; width: 100%; max-width: 400px; }
+        h2 { color: #0c831f; margin-bottom: 6px; font-size: 20px; }
+        p.sub { color: #6b7280; font-size: 13px; margin-bottom: 16px; }
+        .err { background: #fef2f2; color: #dc2626; padding: 9px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+        .ok { background: #e8f8ec; color: #0c831f; padding: 9px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 12px; }
+        label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #374151; }
+        input { width: 100%; padding: 10px 12px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; margin-bottom: 12px; outline: none; }
+        input:focus { border-color: #0c831f; }
+        button { width: 100%; background: #0c831f; color: #fff; border: none; padding: 11px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; margin-top: 4px; }
+        button:hover { background: #096818; }
+        .back-link { display: block; text-align: center; margin-top: 14px; font-size: 13px; color: #0c831f; text-decoration: none; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h2>Verify OTP &amp; Reset</h2>
+        <p class="sub"><strong>{{ email }}</strong> par bheja gaya 6-digit OTP aur naya password dalein.</p>
+
+        {% for message in messages %}
+            <div class="{% if message.tags == 'error' %}err{% else %}ok{% endif %}">{{ message }}</div>
+        {% endfor %}
+
+        <form method="post">
+            {% csrf_token %}
+            <label>6-Digit OTP</label>
+            <input type="text" inputmode="numeric" name="otp" maxlength="6" pattern="[0-9]{6}" placeholder="6-digit OTP dalein" required>
+
+            <label>New Password</label>
+            <input type="password" name="new_password" placeholder="Naya password dalein" required>
+
+            <label>Confirm New Password</label>
+            <input type="password" name="confirm_password" placeholder="Naya password dobara dalein" required>
+
+            <button type="submit">Reset Password</button>
+        </form>
+
+        <a href="{% url 'forgot_password' %}" class="back-link">Resend OTP</a>
+    </div>
+</body>
+</html>

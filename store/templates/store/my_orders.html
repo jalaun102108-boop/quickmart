@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Orders - QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f5f7fa; color: #1c1c1c; padding: 20px 12px; }
+        .container { max-width: 760px; margin: 0 auto; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+        .top-bar h2 { font-size: 20px; color: #1c1c1c; }
+        .top-bar a { color: #0c831f; text-decoration: none; font-weight: bold; font-size: 14px; }
+        .msg-ok { background: #e8f8ec; color: #0c831f; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 14px; }
+        .msg-err { background: #fef2f2; color: #dc2626; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 14px; }
+        .order-card {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .order-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #f0f0f0;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .order-id { font-weight: bold; font-size: 15px; }
+        .order-date { font-size: 12px; color: #6b7280; margin-top: 3px; }
+        .head-right { display: flex; align-items: center; gap: 10px; }
+        .status-badge {
+            font-size: 12px;
+            font-weight: bold;
+            padding: 4px 10px;
+            border-radius: 20px;
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .status-Delivered { background: #e8f8ec; color: #0c831f; }
+        .status-Confirmed, .status-Out { background: #dbeafe; color: #1d4ed8; }
+        .status-Cancelled { background: #fee2e2; color: #dc2626; }
+        .cancel-btn {
+            background: #ffffff;
+            color: #dc2626;
+            border: 1px solid #dc2626;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .cancel-btn:hover { background: #fef2f2; }
+        .item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 14px;
+            padding: 6px 0;
+        }
+        .pack-pill {
+            display: inline-block;
+            background: #f3f4f6;
+            color: #374151;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 6px;
+            border-radius: 4px;
+            margin-left: 6px;
+        }
+        .order-foot {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid #f0f0f0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: #4b5563;
+        }
+        .total-amt { font-size: 15px; font-weight: bold; color: #1c1c1c; }
+        .empty-box {
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 32px;
+            text-align: center;
+        }
+        .shop-btn {
+            display: inline-block;
+            margin-top: 14px;
+            background: #0c831f;
+            color: #fff;
+            padding: 10px 18px;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="top-bar">
+            <h2>My Orders</h2>
+            <a href="{% url 'store_home' %}">&larr; Continue Shopping</a>
+        </div>
+
+        {% for message in messages %}
+            <div class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+
+        {% for order in orders %}
+            <div class="order-card">
+                <div class="order-head">
+                    <div>
+                        <div class="order-id">Order #{{ order.id }}</div>
+                        <div class="order-date">{{ order.created_at|date:"d M Y, h:i A" }}</div>
+                    </div>
+                    <div class="head-right">
+                        <span class="status-badge status-{{ order.status }}">{{ order.status }}</span>
+                        {% if order.status == 'Pending' %}
+                            <form method="post" action="{% url 'cancel_order' order.id %}" onsubmit="return confirm('Kya aap Order #{{ order.id }} cancel karna chahte hain?');">
+                                {% csrf_token %}
+                                <button type="submit" class="cancel-btn">Cancel Order</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+
+                {% for item in order.items.all %}
+                    <div class="item-row">
+                        <div>
+                            <span>{{ item.product_name }}</span>
+                            <span class="pack-pill">{{ item.variant_label }}</span>
+                            <span style="color: #6b7280; font-size: 12px;"> &times; {{ item.qty }}</span>
+                        </div>
+                        <div style="font-weight: 600;">₹{{ item.subtotal }}</div>
+                    </div>
+                {% endfor %}
+
+                <div class="order-foot">
+                    <div>
+                        <strong>Deliver to:</strong> {{ order.full_name }} ({{ order.mobile_no }}) &mdash; {{ order.address }}
+                    </div>
+                    <div class="total-amt">
+                        Total: ₹{{ order.total_amount }}
+                        <span style="font-size: 11px; font-weight: normal; color: #6b7280;">
+                            ({% if order.delivery_fee == 0 %}Free Delivery{% else %}incl. ₹{{ order.delivery_fee }} delivery{% endif %})
+                        </span>
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="empty-box">
+                <p>Aapne abhi tak koi order place nahi kiya hai.</p>
+                <a href="{% url 'store_home' %}" class="shop-btn">Start Shopping</a>
+            </div>
+        {% endfor %}
+    </div>
+</body>
+</html>

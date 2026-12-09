@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vegetables &amp; Fruits - QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f5f7fa; color: #1c1c1c; padding-bottom: 88px; }
+        header {
+            background: #ffffff;
+            padding: 12px 20px;
+            border-bottom: 1px solid #e5e7eb;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        header h1 { font-size: 19px; color: #0c831f; letter-spacing: -0.2px; }
+        .search-form {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 240px;
+            max-width: 460px;
+        }
+        .search-box {
+            width: 100%;
+            padding: 9px 14px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 14px;
+            outline: none;
+            background: #f9fafb;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+        .search-box:focus {
+            border-color: #0c831f;
+            background: #ffffff;
+        }
+        .search-btn {
+            background: #0c831f;
+            color: #ffffff;
+            border: none;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+        .search-btn:hover { background: #096818; }
+        .clear-link {
+            font-size: 13px;
+            color: #dc2626;
+            text-decoration: none;
+            font-weight: bold;
+            white-space: nowrap;
+        }
+        .auth-links {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .user-greeting {
+            font-size: 13px;
+            font-weight: bold;
+            color: #1c1c1c;
+        }
+        .logout-link {
+            font-size: 13px;
+            color: #dc2626;
+            font-weight: bold;
+            text-decoration: none;
+            padding: 5px 8px;
+            border-radius: 6px;
+        }
+        .logout-link:hover { background: #fef2f2; }
+        .nav-pill-btn {
+            font-size: 13px;
+            color: #0c831f;
+            font-weight: bold;
+            text-decoration: none;
+            border: 1px solid #0c831f;
+            padding: 6px 12px;
+            border-radius: 6px;
+            background: #ffffff;
+        }
+        .nav-pill-btn:hover { background: #e8f8ec; }
+        .signup-link {
+            font-size: 13px;
+            background: #0c831f;
+            color: #fff;
+            font-weight: bold;
+            text-decoration: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+        }
+        .signup-link:hover { background: #096818; }
+        .toast-wrap {
+            max-width: 1200px;
+            margin: 12px auto 0;
+            padding: 0 12px;
+        }
+        .toast-msg {
+            background: #e8f8ec;
+            color: #0c831f;
+            border: 1px solid #bbf7d0;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+        .layout {
+            display: flex;
+            max-width: 1200px;
+            margin: 14px auto;
+            gap: 16px;
+            padding: 0 12px;
+        }
+        .sidebar {
+            width: 225px;
+            background: #ffffff;
+            border-radius: 10px;
+            padding: 10px;
+            height: fit-content;
+            border: 1px solid #e5e7eb;
+            flex-shrink: 0;
+        }
+        .cat-link {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 10px;
+            border-radius: 8px;
+            text-decoration: none;
+            color: #222;
+            font-size: 14px;
+            margin-bottom: 4px;
+            transition: background 0.15s ease;
+        }
+        .cat-link.active, .cat-link:hover {
+            background: #e8f8ec;
+            color: #0c831f;
+            font-weight: bold;
+        }
+        .cat-thumb {
+            width: 38px;
+            height: 38px;
+            background: #f9fafb;
+            border: 1px solid #f0f0f0;
+            border-radius: 8px;
+            padding: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            overflow: hidden;
+        }
+        .cat-thumb img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .content { flex: 1; min-width: 0; }
+        .section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 14px;
+            gap: 10px;
+        }
+        .section-title { font-size: 18px; font-weight: bold; }
+        .item-count { font-size: 12px; color: #6b7280; }
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+            gap: 14px;
+        }
+        .card {
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+        }
+        .badge {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            background: #2563eb;
+            color: #fff;
+            font-size: 11px;
+            font-weight: bold;
+            padding: 3px 6px;
+            border-radius: 4px;
+            z-index: 2;
+        }
+        .img-box {
+            width: 100%;
+            height: 135px;
+            background: #f9fafb;
+            border-radius: 8px;
+            padding: 8px;
+            margin: 6px 0 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .img-box img {
+            max-width: 100%;
+            max-height: 100%;
+            width: auto;
+            height: auto;
+            object-fit: contain;
+        }
+        .prod-name { font-size: 14px; font-weight: 600; margin-bottom: 6px; line-height: 1.3; }
+        .pack-list {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .pack-pill {
+            font-size: 11px;
+            padding: 3px 8px;
+            border-radius: 5px;
+            border: 1px solid #d1d5db;
+            color: #374151;
+            text-decoration: none;
+            background: #f9fafb;
+        }
+        .pack-pill.active {
+            border-color: #0c831f;
+            background: #e8f8ec;
+            color: #0c831f;
+            font-weight: bold;
+        }
+        .card-bottom {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding-top: 4px;
+        }
+        .price { font-size: 15px; font-weight: bold; }
+        .mrp { font-size: 12px; color: #9ca3af; text-decoration: line-through; }
+        .add-btn {
+            background: #f7fff9;
+            color: #0c831f;
+            border: 1px solid #0c831f;
+            padding: 6px 14px;
+            border-radius: 6px;
+            font-weight: bold;
+            text-decoration: none;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+        .add-btn:hover { background: #e8f8ec; }
+        .qty-box {
+            display: inline-flex;
+            align-items: center;
+            background: #0c831f;
+            color: #fff;
+            border-radius: 6px;
+            overflow: hidden;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .qty-box a {
+            color: #fff;
+            text-decoration: none;
+            padding: 6px 10px;
+        }
+        .qty-box span { padding: 0 6px; }
+        .empty-state {
+            grid-column: 1 / -1;
+            background: #ffffff;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            padding: 28px;
+            text-align: center;
+            color: #4b5563;
+            font-size: 14px;
+        }
+        .floating-cart {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 92%;
+            max-width: 600px;
+            background: #0c831f;
+            color: #fff;
+            padding: 12px 18px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            z-index: 20;
+            text-decoration: none;
+        }
+        .floating-cart:hover { background: #096818; }
+        .floating-cart small { display: block; font-size: 12px; opacity: 0.92; margin-top: 2px; }
+        @media (max-width: 650px) {
+            header { padding: 12px 14px; }
+            .layout { flex-direction: column; }
+            .sidebar { width: 100%; display: flex; overflow-x: auto; gap: 6px; }
+            .cat-link { white-space: nowrap; margin-bottom: 0; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>QuickMart — Vegetables &amp; Fruits</h1>
+
+        <form method="get" action="" class="search-form">
+            <input
+                type="text"
+                name="q"
+                value="{{ search_query }}"
+                placeholder="Search 'Tamatar', 'Pyaj', 'Gobhi'..."
+                class="search-box"
+            >
+            <button type="submit" class="search-btn">Search</button>
+            {% if search_query %}
+                <a href="{% if selected_category %}{% url 'category_products' selected_category.slug %}{% else %}{% url 'store_home' %}{% endif %}" class="clear-link">Clear</a>
+            {% endif %}
+        </form>
+
+        <div class="auth-links">
+            {% if user.is_authenticated %}
+                <span class="user-greeting">Hi, {{ user.first_name|default:user.username }}</span>
+                <a href="{% url 'my_orders' %}" class="nav-pill-btn">My Orders</a>
+                <a href="{% url 'logout' %}" class="logout-link">Logout</a>
+            {% else %}
+                <a href="{% url 'login' %}" class="nav-pill-btn">Login</a>
+                <a href="{% url 'signup' %}" class="signup-link">Sign Up</a>
+            {% endif %}
+        </div>
+    </header>
+
+    {% if messages %}
+        <div class="toast-wrap">
+            {% for message in messages %}
+                <div class="toast-msg">{{ message }}</div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    <div class="layout">
+        <aside class="sidebar">
+            <a href="{% url 'store_home' %}" class="cat-link {% if not selected_category %}active{% endif %}">
+                <span>All</span>
+            </a>
+            {% for cat in categories %}
+                <a href="{% url 'category_products' cat.slug %}" class="cat-link {% if selected_category and selected_category.id == cat.id %}active{% endif %}">
+                    {% if cat.image %}
+                        <span class="cat-thumb">
+                            <img src="{{ cat.image.url }}" alt="{{ cat.name }}">
+                        </span>
+                    {% endif %}
+                    <span>{{ cat.name }}</span>
+                </a>
+            {% endfor %}
+        </aside>
+
+        <main class="content">
+            <div class="section-head">
+                <div class="section-title">
+                    {% if search_query %}
+                        Search results for "{{ search_query }}"{% if selected_category %} in {{ selected_category.name }}{% endif %}
+                    {% elif selected_category %}
+                        {{ selected_category.name }}
+                    {% else %}
+                        All Items
+                    {% endif %}
+                </div>
+                <span class="item-count">{{ product_cards|length }} item{{ product_cards|length|pluralize }}</span>
+            </div>
+
+            <div class="grid">
+                {% for entry in product_cards %}
+                    {% with product=entry.product active=entry.active_variant %}
+                        <div class="card">
+                            {% if active.discount_percent > 0 %}
+                                <span class="badge">{{ active.discount_percent }}% OFF</span>
+                            {% endif %}
+
+                            {% if product.image %}
+                                <div class="img-box">
+                                    <img src="{{ product.image.url }}" alt="{{ product.name }}">
+                                </div>
+                            {% endif %}
+
+                            <div>
+                                <div class="prod-name">{{ product.name }}</div>
+                                <div class="pack-list">
+                                    {% for v in entry.variants %}
+                                        <a href="?pack={{ v.id }}{% if search_query %}&q={{ search_query }}{% endif %}"
+                                           class="pack-pill {% if v.id == active.id %}active{% endif %}">
+                                            {{ v.label }}
+                                        </a>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <div class="card-bottom">
+                                <div>
+                                    <div class="price">₹{{ active.price }}</div>
+                                    {% if active.mrp %}
+                                        <div class="mrp">₹{{ active.mrp }}</div>
+                                    {% endif %}
+                                </div>
+
+                                {% with vid=active.id|stringformat:"s" %}
+                                    {% if vid in cart %}
+                                        <div class="qty-box">
+                                            <a href="{% url 'update_cart' active.id 'remove' %}">−</a>
+                                            <span>{% for k, v in cart.items %}{% if k == vid %}{{ v }}{% endif %}{% endfor %}</span>
+                                            <a href="{% url 'update_cart' active.id 'add' %}">+</a>
+                                        </div>
+                                    {% else %}
+                                        <a href="{% url 'update_cart' active.id 'add' %}" class="add-btn">ADD</a>
+                                    {% endif %}
+                                {% endwith %}
+                            </div>
+                        </div>
+                    {% endwith %}
+                {% empty %}
+                    <div class="empty-state">
+                        {% if search_query %}
+                            "{{ search_query }}" se milta-julta koi item nahi mila.
+                        {% else %}
+                            Abhi koi item add nahi hua hai. Admin panel se products add karein.
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        </main>
+    </div>
+
+    {% if total_items > 0 %}
+        <a href="{% url 'cart_detail' %}" class="floating-cart">
+            <div>
+                <strong>{{ total_items }} item{% if total_items > 1 %}s{% endif %} | ₹{{ total_amount }}</strong>
+                {% if total_savings > 0 %}
+                    <small>You saved ₹{{ total_savings }}</small>
+                {% endif %}
+            </div>
+            <strong>View Cart &rarr;</strong>
+        </a>
+    {% endif %}
+</body>
+</html>
