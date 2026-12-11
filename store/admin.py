@@ -1,4 +1,5 @@
 from django.contrib import admin, messages
+from django.utils import timezone
 from .models import Category, CustomerProfile, Order, OrderItem, Product, ProductVariant
 
 
@@ -16,7 +17,8 @@ class OrderItemInline(admin.TabularInline):
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'slug')
+    list_display = ('name', 'slug', 'sort_order')
+    list_editable = ('sort_order',)
     prepopulated_fields = {'slug': ('name',)}
 
 
@@ -35,8 +37,18 @@ class CustomerProfileAdmin(admin.ModelAdmin):
 
 @admin.register(Order)
 class OrderAdmin(admin.ModelAdmin):
-    list_display = ('id', 'full_name', 'mobile_no', 'total_amount', 'status', 'created_at')
-    list_filter = ('status', 'created_at')
+    list_display = (
+        'id',
+        'full_name',
+        'mobile_no',
+        'total_amount',
+        'status',
+        'delivery_date',
+        'delivery_time',
+        'delivery_partner',
+        'created_at',
+    )
+    list_filter = ('status', 'delivery_date', 'delivery_partner', 'created_at')
     search_fields = ('full_name', 'mobile_no', 'address')
     inlines = [OrderItemInline]
     actions = ['mark_confirmed', 'mark_out_for_delivery', 'mark_delivered']
@@ -44,7 +56,16 @@ class OrderAdmin(admin.ModelAdmin):
     def _update_order_status(self, request, queryset, new_status, label):
         active_orders = queryset.exclude(status='Cancelled')
         skipped_count = queryset.filter(status='Cancelled').count()
-        updated_count = active_orders.update(status=new_status)
+        updated_count = 0
+
+        for order in active_orders:
+            order.status = new_status
+            if new_status == 'Delivered' and order.delivered_at is None:
+                order.delivered_at = timezone.now()
+            elif new_status != 'Delivered':
+                order.delivered_at = None
+            order.save()
+            updated_count += 1
 
         if updated_count:
             self.message_user(

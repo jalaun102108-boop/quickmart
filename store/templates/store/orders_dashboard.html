@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders Dashboard - QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f5f7fa; color: #1c1c1c; padding: 16px; }
+        .wrap { max-width: 1240px; margin: 0 auto; }
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 18px; margin-bottom: 14px;
+        }
+        .brand { font-size: 20px; font-weight: bold; color: #0c831f; }
+        .nav-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+        .nav-links a { text-decoration: none; color: #374151; font-weight: bold; font-size: 13px; }
+        .nav-links a:hover { color: #0c831f; }
+        .nav-links a.nav-pill {
+            background: #e8f8ec; color: #0c831f; border: 1px solid #86efac;
+            padding: 6px 12px; border-radius: 8px;
+        }
+        .nav-links a.nav-pill:hover { background: #0c831f; color: #fff; }
+
+        .msg-ok { background: #e8f8ec; color: #0c831f; border: 1px solid #86efac; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+        .msg-err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+
+        .filter-card {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+        }
+        .status-pills { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+        .pill {
+            display: inline-block; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: bold;
+            text-decoration: none; background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb;
+        }
+        .pill.active { background: #0c831f; color: #fff; border-color: #0c831f; }
+
+        .filter-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+        .filter-form input, .filter-form select {
+            padding: 8px 11px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #fff;
+        }
+        .btn-green {
+            background: #0c831f; color: #fff; border: none; padding: 9px 14px; border-radius: 8px;
+            font-size: 13px; font-weight: bold; cursor: pointer; text-decoration: none; display: inline-block;
+        }
+        .btn-green:hover { background: #096818; }
+        .btn-light {
+            background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; padding: 8px 12px; border-radius: 8px;
+            font-size: 13px; font-weight: bold; text-decoration: none; display: inline-block;
+        }
+
+        .grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
+        @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+
+        .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th { text-align: left; padding: 10px 8px; border-bottom: 2px solid #e5e7eb; color: #4b5563; font-size: 12px; }
+        td { padding: 10px 8px; border-bottom: 1px solid #f3f4f6; vertical-align: middle; }
+        tr.row-link { cursor: pointer; }
+        tr.row-link:hover { background: #f9fafb; }
+        tr.selected { background: #e8f8ec; }
+        tr.row-link a.order-num { color: #111827; font-weight: bold; text-decoration: none; }
+
+        .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: bold; }
+        .st-Pending { background: #fef3c7; color: #92400e; }
+        .st-Confirmed { background: #dbeafe; color: #1e40af; }
+        .st-Out { background: #ede9fe; color: #5b21b6; }
+        .st-Delivered { background: #dcfce7; color: #166534; }
+        .st-Cancelled { background: #fee2e2; color: #991b1b; }
+
+        .detail-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
+        .meta-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+        .item-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed #e5e7eb; font-size: 13px; }
+        .item-row:last-child { border-bottom: none; }
+        .f-group { margin-bottom: 10px; }
+        .f-group label { display: block; font-size: 12px; font-weight: bold; margin-bottom: 4px; color: #374151; }
+        .f-group input, .f-group select {
+            width: 100%; padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px; background: #fff;
+        }
+        .quick-dates { display: flex; gap: 6px; margin-top: 6px; }
+        .q-btn {
+            font-size: 11px; padding: 4px 8px; border-radius: 6px; border: 1px solid #d1d5db;
+            background: #f9fafb; cursor: pointer; font-weight: bold; color: #374151;
+        }
+        .q-btn:hover { background: #e8f8ec; border-color: #0c831f; color: #0c831f; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top-bar">
+        <div class="brand">QuickMart &mdash; Orders Dashboard</div>
+        <div class="nav-links">
+            <a href="{% url 'product_manager_dashboard' %}" class="nav-pill">Manage Products</a>
+            <a href="{% url 'store_home' %}">Store Home</a>
+            <a href="{% url 'my_orders' %}">My Orders</a>
+            <a href="/admin/">Django Admin</a>
+        </div>
+    </div>
+
+    {% for message in messages %}
+        <div class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="filter-card">
+        <div class="status-pills">
+            <a class="pill {% if status_filter == 'All' %}active{% endif %}" href="?status=All&date={{ date_filter }}&q={{ search_query }}">All ({{ counts.all }})</a>
+            <a class="pill {% if status_filter == 'Pending' %}active{% endif %}" href="?status=Pending&date={{ date_filter }}&q={{ search_query }}">Pending ({{ counts.pending }})</a>
+            <a class="pill {% if status_filter == 'Confirmed' %}active{% endif %}" href="?status=Confirmed&date={{ date_filter }}&q={{ search_query }}">Confirmed ({{ counts.confirmed }})</a>
+            <a class="pill {% if status_filter == 'Out for Delivery' %}active{% endif %}" href="?status=Out for Delivery&date={{ date_filter }}&q={{ search_query }}">Out for Delivery ({{ counts.out_for_delivery }})</a>
+            <a class="pill {% if status_filter == 'Delivered' %}active{% endif %}" href="?status=Delivered&date={{ date_filter }}&q={{ search_query }}">Delivered ({{ counts.delivered }})</a>
+            <a class="pill {% if status_filter == 'Cancelled' %}active{% endif %}" href="?status=Cancelled&date={{ date_filter }}&q={{ search_query }}">Cancelled ({{ counts.cancelled }})</a>
+        </div>
+
+        <form method="get" class="filter-form" onsubmit="syncFilterDate(this)">
+            <input type="hidden" name="status" value="{{ status_filter }}">
+            <input type="text" name="q" value="{{ search_query }}" placeholder="Search Order #, Name, Mobile...">
+            <select id="datePresetSelect">
+                <option value="" {% if not date_filter %}selected{% endif %}>All Delivery Dates</option>
+                <option value="today" {% if date_filter == 'today' %}selected{% endif %}>Today ({{ today_str }})</option>
+                <option value="tomorrow" {% if date_filter == 'tomorrow' %}selected{% endif %}>Tomorrow ({{ tomorrow_str }})</option>
+                <option value="custom" {% if date_filter and date_filter != 'today' and date_filter != 'tomorrow' %}selected{% endif %}>Specific Date</option>
+            </select>
+            <input id="customDateFilter" type="date" value="{% if date_filter != 'today' and date_filter != 'tomorrow' %}{{ date_filter }}{% endif %}">
+            <input id="finalDateInput" type="hidden" name="date" value="{{ date_filter }}">
+            <button type="submit" class="btn-green">Apply Filter</button>
+            <a href="{% url 'orders_dashboard' %}" class="btn-light">Reset</a>
+        </form>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h3 style="font-size: 15px; margin-bottom: 10px;">Orders ({{ orders|length }})</h3>
+            {% if orders %}
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Order</th>
+                            <th>Customer</th>
+                            <th>Status</th>
+                            <th>Schedule</th>
+                            <th>Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for o in orders %}
+                            <tr class="row-link {% if selected_order and selected_order.id == o.id %}selected{% endif %}"
+                                onclick="window.location='?status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}&order_id={{ o.id }}'">
+                                <td>
+                                    <a class="order-num" href="?status={{ status_filter }}&date={{ date_filter }}&q={{ search_query }}&order_id={{ o.id }}">#{{ o.id }}</a>
+                                    <div style="font-size: 11px; color: #6b7280;">{{ o.created_at|date:"d M, H:i" }}</div>
+                                </td>
+                                <td>
+                                    <div style="font-weight: 600;">{{ o.full_name }}</div>
+                                    <div style="font-size: 11px; color: #6b7280;">{{ o.mobile_no }}</div>
+                                </td>
+                                <td>
+                                    <span class="badge {% if o.status == 'Out for Delivery' %}st-Out{% else %}st-{{ o.status }}{% endif %}">
+                                        {{ o.status }}
+                                    </span>
+                                </td>
+                                <td style="font-size: 12px;">
+                                    {% if o.delivery_date %}
+                                        <div><strong>{{ o.delivery_date|date:"d M" }}</strong></div>
+                                    {% else %}
+                                        <div style="color: #9ca3af;">Date not set</div>
+                                    {% endif %}
+                                    <div style="color: #4b5563;">{{ o.delivery_time|default:"Slot not set" }}</div>
+                                </td>
+                                <td style="font-weight: bold;">₹{{ o.total_amount }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            {% else %}
+                <p style="padding: 24px; text-align: center; color: #6b7280;">Is filter ke hisaab se koi order nahi mila.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            {% if selected_order %}
+                <div class="detail-title">
+                    <h3 style="font-size: 16px;">Order #{{ selected_order.id }}</h3>
+                    <span class="badge {% if selected_order.status == 'Out for Delivery' %}st-Out{% else %}st-{{ selected_order.status }}{% endif %}">
+                        {{ selected_order.status }}
+                    </span>
+                </div>
+
+                <div class="meta-box">
+                    <div><strong>Customer:</strong> {{ selected_order.full_name }}</div>
+                    <div><strong>Mobile:</strong> <a href="tel:{{ selected_order.mobile_no }}" style="color:#0c831f; font-weight:bold;">{{ selected_order.mobile_no }}</a></div>
+                    <div><strong>Address:</strong> {{ selected_order.address }}</div>
+                    <div><strong>Rider:</strong>
+                        {% if selected_order.delivery_partner %}
+                            {{ selected_order.delivery_partner.get_full_name|default:selected_order.delivery_partner.username }}
+                        {% else %}
+                            Unassigned
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div style="margin-bottom: 12px;">
+                    <div style="font-size: 12px; font-weight: bold; color: #374151; margin-bottom: 6px;">Order Items</div>
+                    {% for item in selected_order.items.all %}
+                        <div class="item-row">
+                            <div>
+                                <strong>{{ item.product_name }}</strong> ({{ item.variant_label }}) &times; {{ item.qty }}
+                            </div>
+                            <div><strong>₹{{ item.subtotal }}</strong></div>
+                        </div>
+                    {% endfor %}
+                    <div class="item-row" style="font-weight: bold; border-top: 1px solid #d1d5db; margin-top: 4px; padding-top: 8px;">
+                        <div>Grand Total (incl. ₹{{ selected_order.delivery_fee }} delivery)</div>
+                        <div>₹{{ selected_order.total_amount }}</div>
+                    </div>
+                </div>
+
+                <form method="post" action="{% url 'update_order_schedule' selected_order.id %}">
+                    {% csrf_token %}
+                    <div class="f-group">
+                        <label>Order Status</label>
+                        <select name="status">
+                            {% for st in status_choices %}
+                                <option value="{{ st }}" {% if selected_order.status == st %}selected{% endif %}>{{ st }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="f-group">
+                        <label>Delivery Date</label>
+                        <input id="delDateInput" type="date" name="delivery_date" value="{{ selected_order.delivery_date|date:'Y-m-d' }}">
+                        <div class="quick-dates">
+                            <button type="button" class="q-btn" onclick="document.getElementById('delDateInput').value='{{ today_str }}'">Today</button>
+                            <button type="button" class="q-btn" onclick="document.getElementById('delDateInput').value='{{ tomorrow_str }}'">Tomorrow</button>
+                            <button type="button" class="q-btn" onclick="document.getElementById('delDateInput').value=''">Clear</button>
+                        </div>
+                    </div>
+
+                    <div class="f-group">
+                        <label>Delivery Time / Slot</label>
+                        <input type="text" name="delivery_time" value="{{ selected_order.delivery_time }}" placeholder="e.g. Aaj Shaam 5:00 - 7:00 PM">
+                    </div>
+
+                    <div class="f-group">
+                        <label>Assign Delivery Partner</label>
+                        <select name="delivery_partner">
+                            <option value="">-- Unassigned --</option>
+                            {% for partner in delivery_partners %}
+                                <option value="{{ partner.id }}" {% if selected_order.delivery_partner_id == partner.id %}selected{% endif %}>
+                                    {{ partner.get_full_name|default:partner.username }} ({{ partner.username }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn-green" style="width: 100%; padding: 11px;">Confirm &amp; Save Schedule</button>
+                </form>
+            {% else %}
+                <p style="padding: 24px; text-align: center; color: #6b7280;">Koi order select nahi hai.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<script>
+function syncFilterDate() {
+    const preset = document.getElementById('datePresetSelect').value;
+    const customVal = document.getElementById('customDateFilter').value;
+    const target = document.getElementById('finalDateInput');
+    if (customVal) {
+        target.value = customVal;
+    } else if (preset === 'today' || preset === 'tomorrow') {
+        target.value = preset;
+    } else {
+        target.value = '';
+    }
+}
+</script>
+</body>
+</html>

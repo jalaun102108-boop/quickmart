@@ -15,4 +15,11 @@ urlpatterns = [
     path('logout/', views.logout_view, name='logout'),
     path('forgot-password/', views.forgot_password_view, name='forgot_password'),
     path('verify-otp/', views.verify_reset_otp_view, name='verify_reset_otp'),
+    path('dashboard/orders/', views.orders_dashboard, name='orders_dashboard'),
+    path('dashboard/orders/<int:order_id>/update/', views.update_order_schedule, name='update_order_schedule'),
+    path('delivery/', views.delivery_portal, name='delivery_portal'),
+    path('delivery/<int:order_id>/status/', views.delivery_update_status, name='delivery_update_status'),
+    path('dashboard/products/', views.product_manager_dashboard, name='product_manager_dashboard'),
+    path('dashboard/products/rate-template/', views.download_rate_template, name='download_rate_template'),
+    path('dashboard/products/upload-rates/', views.upload_rate_excel, name='upload_rate_excel'),
 ]

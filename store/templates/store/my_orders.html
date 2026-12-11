@@ -42,8 +42,18 @@
             color: #b45309;
         }
         .status-Delivered { background: #e8f8ec; color: #0c831f; }
-        .status-Confirmed, .status-Out { background: #dbeafe; color: #1d4ed8; }
+        .status-Confirmed, .status-Out-for-Delivery { background: #dbeafe; color: #1d4ed8; }
         .status-Cancelled { background: #fee2e2; color: #dc2626; }
+        .schedule-box {
+            background: #f0fdf4;
+            border: 1px solid #bbf7d0;
+            border-radius: 8px;
+            padding: 9px 12px;
+            font-size: 13px;
+            color: #166534;
+            margin-bottom: 12px;
+            line-height: 1.5;
+        }
         .cancel-btn {
             background: #ffffff;
             color: #dc2626;
@@ -126,7 +136,7 @@
                         <div class="order-date">{{ order.created_at|date:"d M Y, h:i A" }}</div>
                     </div>
                     <div class="head-right">
-                        <span class="status-badge status-{{ order.status }}">{{ order.status }}</span>
+                        <span class="status-badge status-{{ order.status|slugify }}">{{ order.status }}</span>
                         {% if order.status == 'Pending' %}
                             <form method="post" action="{% url 'cancel_order' order.id %}" onsubmit="return confirm('Kya aap Order #{{ order.id }} cancel karna chahte hain?');">
                                 {% csrf_token %}
@@ -135,6 +145,19 @@
                         {% endif %}
                     </div>
                 </div>
+
+                {% if order.delivery_date or order.delivery_time or order.delivery_partner %}
+                    <div class="schedule-box">
+                        <strong>Delivery Schedule:</strong>
+                        {% if order.delivery_date %}{{ order.delivery_date|date:"d M Y" }}{% else %}Date TBD{% endif %}
+                        {% if order.delivery_time %} &bull; <strong>{{ order.delivery_time }}</strong>{% endif %}
+                        {% if order.delivery_partner %}
+                            <div style="font-size: 12px; margin-top: 2px;">
+                                Delivery Partner: <strong>{{ order.delivery_partner.get_full_name|default:order.delivery_partner.username }}</strong>
+                            </div>
+                        {% endif %}
+                    </div>
+                {% endif %}
 
                 {% for item in order.items.all %}
                     <div class="item-row">

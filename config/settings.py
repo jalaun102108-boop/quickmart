@@ -25,19 +25,20 @@ SECRET_KEY = 'django-insecure-+jer@&u3vg9z@4hk72(q*4&(rbuxu2xe&lnq()vrkg8vu%ys^)
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ['*']
 
 
 # Application definition
 
 INSTALLED_APPS = [
+    'adminsortable2',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'store',  # <-- Yeh line add karein
+    'store',
 ]
 
 MIDDLEWARE = [

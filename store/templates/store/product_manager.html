@@ -1,0 +1,322 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QuickMart — Product &amp; Rate Manager</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f4f6f8; color: #1c1c1c; padding-bottom: 40px; }
+
+        .topbar {
+            background: #ffffff; border-bottom: 1px solid #e5e7eb;
+            padding: 12px 16px; position: sticky; top: 0; z-index: 30;
+        }
+        .topbar-inner {
+            max-width: 1180px; margin: 0 auto;
+            display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .brand { font-size: 18px; font-weight: 800; color: #0c831f; }
+        .sub { font-size: 12px; color: #6b7280; }
+        .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
+        .btn {
+            display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
+            padding: 7px 12px; border-radius: 8px; border: 1px solid #d1d5db;
+            background: #fff; color: #1f2937; cursor: pointer;
+        }
+        .btn-green { background: #0c831f; color: #fff; border-color: #0c831f; }
+        .btn-green:hover { background: #096818; }
+        .btn-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+        .btn-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+        .wrap { max-width: 1180px; margin: 14px auto; padding: 0 12px; }
+
+        /* Alerts */
+        .msg-box {
+            padding: 10px 14px; border-radius: 10px; margin-bottom: 10px; font-size: 13px; font-weight: 600;
+            background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46;
+        }
+        .msg-box.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+
+        /* Summary Strip */
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
+        }
+        @media (min-width: 720px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+        .stat-card {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px;
+        }
+        .stat-label { font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; }
+        .stat-val { font-size: 20px; font-weight: 800; color: #111827; margin-top: 4px; }
+
+        /* Dual Action Panels: Excel Upload + Add Product */
+        .panels-grid {
+            display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px;
+        }
+        @media (min-width: 860px) { .panels-grid { grid-template-columns: 1fr 1.3fr; } }
+
+        .card {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px;
+        }
+        .card h3 { font-size: 15px; font-weight: 800; color: #111827; margin-bottom: 6px; }
+        .card p.hint { font-size: 12px; color: #6b7280; line-height: 1.4; margin-bottom: 10px; }
+
+        .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+        .form-row input, .form-row select {
+            flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #d1d5db;
+            border-radius: 8px; font-size: 13px; background: #f9fafb;
+        }
+        .form-row input:focus, .form-row select:focus { border-color: #0c831f; background: #fff; outline: none; }
+
+        .report-box {
+            margin-top: 10px; padding: 10px; border-radius: 8px;
+            background: #fffbeb; border: 1px solid #fde68a; font-size: 12px; color: #92400e;
+        }
+        .report-box ul { margin-top: 6px; padding-left: 18px; }
+
+        /* Filter Bar */
+        .filter-bar {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+            padding: 10px 12px; margin-bottom: 12px;
+            display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+        }
+        .filter-bar input, .filter-bar select {
+            padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px;
+        }
+        .filter-bar input { flex: 1; min-width: 170px; }
+
+        /* Product Cards Grid */
+        .prod-list {
+            display: grid; grid-template-columns: 1fr; gap: 12px;
+        }
+        @media (min-width: 780px) { .prod-list { grid-template-columns: repeat(2, 1fr); } }
+
+        .prod-item {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px;
+        }
+        .prod-head {
+            display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+            padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 10px;
+        }
+        .prod-info { display: flex; gap: 10px; align-items: center; min-width: 0; }
+        .prod-thumb {
+            width: 52px; height: 52px; border-radius: 10px; background: #f3f4f6;
+            overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+            font-size: 10px; color: #9ca3af;
+        }
+        .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
+        .prod-name { font-size: 14px; font-weight: 800; color: #111827; }
+        .cat-pill {
+            display: inline-block; font-size: 11px; font-weight: 700;
+            background: #f3f4f6; color: #4b5563; padding: 2px 7px; border-radius: 6px; margin-top: 3px;
+        }
+
+        .variant-form {
+            display: grid; grid-template-columns: 1.1fr 0.9fr 0.9fr auto;
+            gap: 6px; align-items: center; margin-bottom: 6px;
+        }
+        .variant-form input {
+            width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 7px; font-size: 12px;
+        }
+        .add-pack-box {
+            margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e5e7eb;
+        }
+        .mini-label { font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 4px; }
+    </style>
+</head>
+<body>
+
+<header class="topbar">
+    <div class="topbar-inner">
+        <div>
+            <div class="brand">QuickMart — Product &amp; Rate Manager</div>
+            <div class="sub">Logged in: {{ request.user.username }}</div>
+        </div>
+        <div class="nav-links">
+            <a href="{% url 'orders_dashboard' %}" class="btn btn-blue">Orders Dashboard</a>
+            <a href="{% url 'store_home' %}" class="btn">View Storefront</a>
+            <a href="{% url 'logout' %}" class="btn">Logout</a>
+        </div>
+    </div>
+</header>
+
+<div class="wrap">
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="msg-box {% if 'error' in message.tags %}error{% endif %}">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- Summary Cards -->
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-label">Total Products</div>
+            <div class="stat-val">{{ stats.total_products }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">In Stock</div>
+            <div class="stat-val" style="color:#0c831f;">{{ stats.in_stock }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Out of Stock</div>
+            <div class="stat-val" style="color:#dc2626;">{{ stats.out_of_stock }}</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Pack Variants</div>
+            <div class="stat-val">{{ stats.total_variants }}</div>
+        </div>
+    </div>
+
+    <!-- Bulk Excel Rate Upload + Add Product -->
+    <div class="panels-grid">
+        <div class="card">
+            <h3>Bulk Rate Update via Excel (.xlsx)</h3>
+            <p class="hint">
+                Pehle current rate sheet download karein, Excel mein <strong>price</strong> / <strong>mrp</strong> edit karein, aur wapas upload karein. Lookup <strong>product_name</strong> + <strong>variant_label</strong> se hota hai.
+            </p>
+            <div style="margin-bottom: 10px;">
+                <a href="{% url 'download_rate_template' %}" class="btn btn-blue">&#8681; Download Current Rate Sheet (.xlsx)</a>
+            </div>
+            <form method="post" action="{% url 'upload_rate_excel' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="form-row">
+                    <input type="file" name="rate_file" accept=".xlsx" required>
+                    <button type="submit" class="btn btn-green">Upload &amp; Update Rates</button>
+                </div>
+            </form>
+
+            {% if upload_report %}
+                <div class="report-box">
+                    <strong>Excel Summary:</strong> {{ upload_report.updated_count }} variant(s) updated.
+                    {% if upload_report.skipped_rows %}
+                        <div style="margin-top:4px;"><strong>Skipped / Not Matched ({{ upload_report.skipped_rows|length }}):</strong></div>
+                        <ul>
+                            {% for item in upload_report.skipped_rows %}
+                                <li>{{ item }}</li>
+                            {% endfor %}
+                        </ul>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h3>+ Add New Product</h3>
+            <p class="hint">Naya product aur uska pehla pack size (jaise 500g ya 1Kg) ek saath jodein.</p>
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="add_product">
+                <div class="form-row">
+                    <select name="category" required>
+                        <option value="">-- Select Category --</option>
+                        {% for cat in categories %}
+                            <option value="{{ cat.id }}">{{ cat.name }}</option>
+                        {% endfor %}
+                    </select>
+                    <input type="text" name="name" placeholder="Product Name (e.g. Shimla Mirch)" required>
+                </div>
+                <div class="form-row">
+                    <input type="text" name="label" placeholder="Pack (e.g. 500g)" required>
+                    <input type="number" name="price" placeholder="Selling Price (₹)" min="0" required>
+                    <input type="number" name="mrp" placeholder="MRP (₹ optional)" min="0">
+                </div>
+                <div class="form-row" style="align-items: center;">
+                    <input type="file" name="image" accept="image/*">
+                    <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
+                        <input type="checkbox" name="is_available" checked style="min-width:auto;"> In Stock
+                    </label>
+                    <button type="submit" class="btn btn-green">Add Product</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Search & Filter -->
+    <form method="get" class="filter-bar">
+        <input type="text" name="q" value="{{ search_query }}" placeholder="Search product or pack...">
+        <select name="category">
+            <option value="">All Categories</option>
+            {% for cat in categories %}
+                <option value="{{ cat.id }}" {% if selected_cat == cat.id|stringformat:"s" %}selected{% endif %}>
+                    {{ cat.name }}
+                </option>
+            {% endfor %}
+        </select>
+        <select name="stock">
+            <option value="">All Stock Status</option>
+            <option value="in" {% if stock_filter == 'in' %}selected{% endif %}>In Stock</option>
+            <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+        </select>
+        <button type="submit" class="btn btn-green">Filter</button>
+        <a href="{% url 'product_manager_dashboard' %}" class="btn">Reset</a>
+    </form>
+
+    <!-- Product Cards -->
+    <div class="prod-list">
+        {% for prod in products %}
+            <div class="prod-item">
+                <div class="prod-head">
+                    <div class="prod-info">
+                        <div class="prod-thumb">
+                            {% if prod.image %}
+                                <img src="{{ prod.image.url }}" alt="{{ prod.name }}">
+                            {% else %}
+                                No Img
+                            {% endif %}
+                        </div>
+                        <div>
+                            <div class="prod-name">{{ prod.name }}</div>
+                            <span class="cat-pill">{{ prod.category.name }}</span>
+                        </div>
+                    </div>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="toggle_stock">
+                        <input type="hidden" name="product_id" value="{{ prod.id }}">
+                        {% if prod.is_available %}
+                            <button type="submit" class="btn btn-green">In Stock</button>
+                        {% else %}
+                            <button type="submit" class="btn btn-red">Out of Stock</button>
+                        {% endif %}
+                    </form>
+                </div>
+
+                <div class="mini-label">Pack | Selling Price (₹) | MRP (₹)</div>
+                {% for v in prod.variants.all %}
+                    <form method="post" class="variant-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_variant">
+                        <input type="hidden" name="variant_id" value="{{ v.id }}">
+                        <input type="text" name="label" value="{{ v.label }}" required>
+                        <input type="number" name="price" value="{{ v.price }}" min="0" required>
+                        <input type="number" name="mrp" value="{{ v.mrp|default_if_none:'' }}" placeholder="MRP" min="0">
+                        <button type="submit" class="btn btn-green">Save</button>
+                    </form>
+                {% endfor %}
+
+                <div class="add-pack-box">
+                    <div class="mini-label">+ Add Another Pack Size</div>
+                    <form method="post" class="variant-form" style="margin-bottom:0;">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_variant">
+                        <input type="hidden" name="product_id" value="{{ prod.id }}">
+                        <input type="text" name="label" placeholder="e.g. 1Kg" required>
+                        <input type="number" name="price" placeholder="Price" min="0" required>
+                        <input type="number" name="mrp" placeholder="MRP" min="0">
+                        <button type="submit" class="btn btn-blue">Add</button>
+                    </form>
+                </div>
+            </div>
+        {% empty %}
+            <div class="card">Koi product nahi mila.</div>
+        {% endfor %}
+    </div>
+
+</div>
+</body>
+</html>

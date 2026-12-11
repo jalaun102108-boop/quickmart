@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delivery Portal - QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f5f7fa; color: #1c1c1c; padding: 14px 12px 36px; }
+        .wrap { max-width: 540px; margin: 0 auto; }
+
+        .top-bar {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+            padding: 12px 14px; margin-bottom: 12px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }
+        .brand { font-size: 17px; font-weight: bold; color: #0c831f; }
+        .rider-sub { font-size: 12px; color: #4b5563; margin-top: 2px; }
+        .top-actions a { font-size: 12px; font-weight: bold; color: #374151; text-decoration: none; margin-left: 10px; }
+        .top-actions a:hover { color: #0c831f; }
+
+        .msg-ok { background: #e8f8ec; color: #0c831f; border: 1px solid #86efac; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+        .msg-err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
+
+        .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+        .tab {
+            flex: 1; text-align: center; padding: 9px 8px; border-radius: 8px; font-size: 12px; font-weight: bold;
+            text-decoration: none; background: #fff; color: #374151; border: 1px solid #d1d5db;
+        }
+        .tab.active { background: #0c831f; color: #fff; border-color: #0c831f; }
+
+        .order-card {
+            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
+            padding: 14px; margin-bottom: 12px;
+        }
+        .head-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .oid { font-size: 16px; font-weight: bold; }
+        .amt { font-size: 16px; font-weight: bold; color: #0c831f; }
+
+        .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: bold; margin-bottom: 8px; }
+        .b-Confirmed { background: #dbeafe; color: #1e40af; }
+        .b-Out { background: #ede9fe; color: #5b21b6; }
+        .b-Delivered { background: #dcfce7; color: #166534; }
+        .b-Pending { background: #fef3c7; color: #92400e; }
+        .b-Cancelled { background: #fee2e2; color: #991b1b; }
+
+        .slot-box {
+            background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px;
+            padding: 8px 10px; font-size: 12px; color: #166534; font-weight: bold; margin-bottom: 10px;
+        }
+        .cust-box { font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
+        .call-btn {
+            display: inline-block; margin-top: 6px; background: #eff6ff; color: #1d4ed8;
+            border: 1px solid #93c5fd; padding: 6px 12px; border-radius: 7px;
+            font-size: 12px; font-weight: bold; text-decoration: none;
+        }
+
+        .items-box {
+            background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px;
+            padding: 8px 10px; margin-bottom: 12px; font-size: 13px;
+        }
+        .item-line { padding: 4px 0; border-bottom: 1px dashed #e5e7eb; }
+        .item-line:last-child { border-bottom: none; }
+
+        .action-row { display: flex; gap: 8px; }
+        .btn-out {
+            flex: 1; background: #4f46e5; color: #fff; border: none; padding: 11px;
+            border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer;
+        }
+        .btn-deliv {
+            flex: 1.3; background: #0c831f; color: #fff; border: none; padding: 11px;
+            border-radius: 8px; font-size: 13px; font-weight: bold; cursor: pointer;
+        }
+        .btn-deliv:hover { background: #096818; }
+        .empty { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 28px; text-align: center; color: #6b7280; font-size: 14px; }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top-bar">
+        <div>
+            <div class="brand">QuickMart Delivery Portal</div>
+            <div class="rider-sub">Rider: <strong>{{ request.user.get_full_name|default:request.user.username }}</strong></div>
+        </div>
+        <div class="top-actions">
+            {% if request.user.is_staff %}
+                <a href="{% url 'orders_dashboard' %}">Dashboard</a>
+            {% endif %}
+            <a href="{% url 'logout' %}">Logout</a>
+        </div>
+    </div>
+
+    {% for message in messages %}
+        <div class="{% if message.tags == 'error' %}msg-err{% else %}msg-ok{% endif %}">{{ message }}</div>
+    {% endfor %}
+
+    <div class="tabs">
+        <a class="tab {% if status_filter == 'active' %}active{% endif %}" href="?status=active">Active ({{ active_count }})</a>
+        <a class="tab {% if status_filter == 'delivered' %}active{% endif %}" href="?status=delivered">Delivered ({{ delivered_count }})</a>
+        <a class="tab {% if status_filter == 'all' %}active{% endif %}" href="?status=all">All ({{ all_count }})</a>
+    </div>
+
+    {% for o in orders %}
+        <div class="order-card">
+            <div class="head-row">
+                <div class="oid">Order #{{ o.id }}</div>
+                <div class="amt">₹{{ o.total_amount }}</div>
+            </div>
+
+            <span class="badge {% if o.status == 'Out for Delivery' %}b-Out{% else %}b-{{ o.status }}{% endif %}">{{ o.status }}</span>
+
+            {% if o.delivery_date or o.delivery_time %}
+                <div class="slot-box">
+                    Slot: {% if o.delivery_date %}{{ o.delivery_date|date:"d M Y" }}{% endif %}
+                    {% if o.delivery_time %} &bull; {{ o.delivery_time }}{% endif %}
+                </div>
+            {% endif %}
+
+            <div class="cust-box">
+                <div><strong>Customer:</strong> {{ o.full_name }}</div>
+                <div><strong>Address:</strong> {{ o.address }}</div>
+                <a href="tel:{{ o.mobile_no }}" class="call-btn">Call {{ o.mobile_no }}</a>
+            </div>
+
+            <div class="items-box">
+                {% for item in o.items.all %}
+                    <div class="item-line">
+                        <strong>{{ item.product_name }}</strong> ({{ item.variant_label }}) &times; {{ item.qty }} = <strong>₹{{ item.subtotal }}</strong>
+                    </div>
+                {% endfor %}
+            </div>
+
+            {% if o.status != 'Delivered' and o.status != 'Cancelled' %}
+                <div class="action-row">
+                    {% if o.status != 'Out for Delivery' %}
+                        <form method="post" action="{% url 'delivery_update_status' o.id %}" style="flex:1;">
+                            {% csrf_token %}
+                            <input type="hidden" name="status" value="Out for Delivery">
+                            <button type="submit" class="btn-out" style="width:100%;">Out for Delivery</button>
+                        </form>
+                    {% endif %}
+                    <form method="post" action="{% url 'delivery_update_status' o.id %}" style="flex:1.3;"
+                          onsubmit="return confirm('Confirm: Order #{{ o.id }} deliver ho gaya?');">
+                        {% csrf_token %}
+                        <input type="hidden" name="status" value="Delivered">
+                        <button type="submit" class="btn-deliv" style="width:100%;">Mark Delivered</button>
+                    </form>
+                </div>
+            {% elif o.delivered_at %}
+                <div style="font-size: 12px; color: #166534; font-weight: bold;">
+                    Delivered at: {{ o.delivered_at|date:"d M Y, h:i A" }}
+                </div>
+            {% endif %}
+        </div>
+    {% empty %}
+        <div class="empty">Is tab mein aapko koi order assign nahi hai.</div>
+    {% endfor %}
+</div>
+</body>
+</html>

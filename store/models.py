@@ -1,13 +1,17 @@
+from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 
 
 class Category(models.Model):
     name = models.CharField(max_length=100)
     slug = models.SlugField(unique=True)
     image = models.ImageField(upload_to='categories/', blank=True, null=True)
+    sort_order = models.PositiveIntegerField(default=0, db_index=True)
 
     class Meta:
         verbose_name_plural = 'Categories'
+        ordering = ['sort_order', 'id']
 
     def __str__(self):
         return self.name
@@ -48,9 +52,6 @@ class ProductVariant(models.Model):
     def __str__(self):
         return f"{self.product.name} - {self.label} (₹{self.price})"
 
-from django.contrib.auth.models import User
-from django.db import models
-
 
 class CustomerProfile(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
@@ -60,6 +61,7 @@ class CustomerProfile(models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.mobile_no})"
+
 
 class Order(models.Model):
     STATUS_CHOICES = [
@@ -84,7 +86,28 @@ class Order(models.Model):
     delivery_fee = models.PositiveIntegerField(default=0)
     total_amount = models.PositiveIntegerField()
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='Pending')
+
+    # Order Dashboard & Delivery Portal fields
+    delivery_date = models.DateField(blank=True, null=True)
+    delivery_time = models.CharField(max_length=80, blank=True, default='')
+    delivery_partner = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        blank=True,
+        null=True,
+        related_name='assigned_deliveries'
+    )
+    delivered_at = models.DateTimeField(blank=True, null=True)
+
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def save(self, *args, **kwargs):
+        if self.status == 'Delivered' and self.delivered_at is None:
+            self.delivered_at = timezone.now()
+        elif self.status != 'Delivered':
+            self.delivered_at = None
+        super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Order #{self.id} - {self.full_name} (₹{self.total_amount})"

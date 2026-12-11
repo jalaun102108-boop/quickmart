@@ -1,12 +1,18 @@
+from datetime import date, timedelta
+from io import BytesIO
 import random
 import time
 
+import openpyxl
 from django.conf import settings
 from django.contrib import messages
+from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth import authenticate, login, logout
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
+from django.db.models import Q
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
@@ -374,3 +380,452 @@ def cancel_order(request, order_id):
     order.save(update_fields=['status'])
     messages.success(request, f"Order #{order.id} cancel kar diya gaya hai.")
     return redirect('my_orders')
+
+
+def _is_staff_user(user):
+    return user.is_active and user.is_staff
+
+
+@user_passes_test(_is_staff_user, login_url='login')
+def orders_dashboard(request):
+    status_filter = request.GET.get('status', '').strip()
+    date_filter = request.GET.get('date', '').strip()
+    search_query = request.GET.get('q', '').strip()
+    selected_id = request.GET.get('order_id', '').strip()
+
+    orders_qs = (
+        Order.objects.select_related('delivery_partner')
+        .prefetch_related('items')
+        .order_by('-created_at')
+    )
+
+    if status_filter and status_filter != 'All':
+        orders_qs = orders_qs.filter(status=status_filter)
+
+    today = date.today()
+    if date_filter == 'today':
+        orders_qs = orders_qs.filter(delivery_date=today)
+    elif date_filter == 'tomorrow':
+        orders_qs = orders_qs.filter(delivery_date=today + timedelta(days=1))
+    elif date_filter:
+        orders_qs = orders_qs.filter(delivery_date=date_filter)
+
+    if search_query:
+        clean_id = search_query.lstrip('#')
+        q_obj = (
+            Q(full_name__icontains=search_query)
+            | Q(mobile_no__icontains=search_query)
+            | Q(address__icontains=search_query)
+        )
+        if clean_id.isdigit():
+            q_obj |= Q(id=int(clean_id))
+        orders_qs = orders_qs.filter(q_obj)
+
+    orders_list = list(orders_qs)
+
+    selected_order = None
+    if selected_id.isdigit():
+        selected_order = next((o for o in orders_list if o.id == int(selected_id)), None)
+        if not selected_order:
+            selected_order = (
+                Order.objects.select_related('delivery_partner')
+                .prefetch_related('items')
+                .filter(id=int(selected_id))
+                .first()
+            )
+    if not selected_order and orders_list:
+        selected_order = orders_list[0]
+
+    delivery_partners = User.objects.filter(is_active=True).order_by('first_name', 'username')
+
+    all_orders = Order.objects.all()
+    counts = {
+        'all': all_orders.count(),
+        'pending': all_orders.filter(status='Pending').count(),
+        'confirmed': all_orders.filter(status='Confirmed').count(),
+        'out_for_delivery': all_orders.filter(status='Out for Delivery').count(),
+        'delivered': all_orders.filter(status='Delivered').count(),
+        'cancelled': all_orders.filter(status='Cancelled').count(),
+    }
+
+    context = {
+        'orders': orders_list,
+        'selected_order': selected_order,
+        'delivery_partners': delivery_partners,
+        'status_filter': status_filter or 'All',
+        'date_filter': date_filter,
+        'search_query': search_query,
+        'today_str': today.isoformat(),
+        'tomorrow_str': (today + timedelta(days=1)).isoformat(),
+        'counts': counts,
+        'status_choices': [c[0] for c in Order.STATUS_CHOICES],
+    }
+    return render(request, 'store/orders_dashboard.html', context)
+
+
+@user_passes_test(_is_staff_user, login_url='login')
+def update_order_schedule(request, order_id):
+    if request.method != 'POST':
+        return redirect('orders_dashboard')
+
+    order = get_object_or_404(Order, id=order_id)
+
+    new_status = request.POST.get('status', '').strip()
+    delivery_date_str = request.POST.get('delivery_date', '').strip()
+    delivery_time = request.POST.get('delivery_time', '').strip()
+    partner_id = request.POST.get('delivery_partner', '').strip()
+
+    valid_statuses = {c[0] for c in Order.STATUS_CHOICES}
+    if new_status in valid_statuses:
+        order.status = new_status
+
+    if delivery_date_str:
+        try:
+            order.delivery_date = date.fromisoformat(delivery_date_str)
+        except ValueError:
+            messages.error(request, 'Delivery date ka format sahi nahi hai.')
+            return redirect(f"/dashboard/orders/?order_id={order.id}")
+    else:
+        order.delivery_date = None
+
+    order.delivery_time = delivery_time
+
+    if partner_id.isdigit():
+        order.delivery_partner = User.objects.filter(id=int(partner_id), is_active=True).first()
+    else:
+        order.delivery_partner = None
+
+    order.save()
+    messages.success(request, f"Order #{order.id} update ho gaya ({order.status}).")
+
+    redirect_url = request.META.get('HTTP_REFERER')
+    if redirect_url:
+        return redirect(redirect_url)
+    return redirect(f"/dashboard/orders/?order_id={order.id}")
+
+
+@login_required(login_url='login')
+def delivery_portal(request):
+    status_filter = request.GET.get('status', 'active').strip()
+
+    assigned_qs = (
+        Order.objects.filter(delivery_partner=request.user)
+        .prefetch_related('items')
+        .order_by('delivery_date', '-created_at')
+    )
+
+    if status_filter == 'delivered':
+        orders_qs = assigned_qs.filter(status='Delivered')
+    elif status_filter == 'all':
+        orders_qs = assigned_qs
+    else:
+        status_filter = 'active'
+        orders_qs = assigned_qs.exclude(status__in=['Delivered', 'Cancelled'])
+
+    context = {
+        'orders': list(orders_qs),
+        'status_filter': status_filter,
+        'active_count': assigned_qs.exclude(status__in=['Delivered', 'Cancelled']).count(),
+        'delivered_count': assigned_qs.filter(status='Delivered').count(),
+        'all_count': assigned_qs.count(),
+    }
+    return render(request, 'store/delivery_portal.html', context)
+
+
+@login_required(login_url='login')
+def delivery_update_status(request, order_id):
+    if request.method != 'POST':
+        return redirect('delivery_portal')
+
+    order = get_object_or_404(Order, id=order_id, delivery_partner=request.user)
+    new_status = request.POST.get('status', '').strip()
+
+    if new_status in {'Out for Delivery', 'Delivered'}:
+        order.status = new_status
+        order.save()
+        if new_status == 'Delivered':
+            messages.success(request, f"Order #{order.id} Delivered mark ho gaya!")
+        else:
+            messages.success(request, f"Order #{order.id} Out for Delivery mark ho gaya.")
+    else:
+        messages.error(request, 'Invalid status action.')
+
+    redirect_url = request.META.get('HTTP_REFERER')
+    if redirect_url:
+        return redirect(redirect_url)
+    return redirect('delivery_portal')
+
+
+@staff_member_required(login_url='login')
+def product_manager_dashboard(request):
+    if request.method == 'POST':
+        action = request.POST.get('action')
+
+        if action == 'add_product':
+            cat_id = request.POST.get('category')
+            name = (request.POST.get('name') or '').strip()
+            label = (request.POST.get('label') or '').strip()
+            price_raw = (request.POST.get('price') or '').strip()
+            mrp_raw = (request.POST.get('mrp') or '').strip()
+            is_available = request.POST.get('is_available') == 'on'
+            image = request.FILES.get('image')
+
+            if not (cat_id and name and label and price_raw.isdigit()):
+                messages.error(request, "Category, Product Name, Pack Label aur valid Price bharna zaroori hai.")
+                return redirect('product_manager_dashboard')
+
+            category = get_object_or_404(Category, id=cat_id)
+            product = Product.objects.create(
+                category=category,
+                name=name,
+                image=image,
+                is_available=is_available,
+            )
+            ProductVariant.objects.create(
+                product=product,
+                label=label,
+                price=int(price_raw),
+                mrp=int(mrp_raw) if mrp_raw.isdigit() else None,
+            )
+            messages.success(request, f"'{product.name}' ({label}) add ho gaya.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'toggle_stock':
+            prod = get_object_or_404(Product, id=request.POST.get('product_id'))
+            prod.is_available = not prod.is_available
+            prod.save(update_fields=['is_available'])
+            status_text = "In Stock" if prod.is_available else "Out of Stock"
+            messages.success(request, f"'{prod.name}' ab {status_text} hai.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'update_variant':
+            variant = get_object_or_404(ProductVariant, id=request.POST.get('variant_id'))
+            label = (request.POST.get('label') or '').strip()
+            price_raw = (request.POST.get('price') or '').strip()
+            mrp_raw = (request.POST.get('mrp') or '').strip()
+
+            if not (label and price_raw.isdigit()):
+                messages.error(request, "Valid pack label aur price daalein.")
+                return redirect('product_manager_dashboard')
+
+            variant.label = label
+            variant.price = int(price_raw)
+            variant.mrp = int(mrp_raw) if mrp_raw.isdigit() else None
+            variant.save()
+            messages.success(request, f"{variant.product.name} ({variant.label}) ka rate ₹{variant.price} update ho gaya.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'add_variant':
+            prod = get_object_or_404(Product, id=request.POST.get('product_id'))
+            label = (request.POST.get('label') or '').strip()
+            price_raw = (request.POST.get('price') or '').strip()
+            mrp_raw = (request.POST.get('mrp') or '').strip()
+
+            if not (label and price_raw.isdigit()):
+                messages.error(request, "Naye pack ke liye valid label aur price daalein.")
+                return redirect('product_manager_dashboard')
+
+            ProductVariant.objects.create(
+                product=prod,
+                label=label,
+                price=int(price_raw),
+                mrp=int(mrp_raw) if mrp_raw.isdigit() else None,
+            )
+            messages.success(request, f"{prod.name} mein '{label}' pack add ho gaya.")
+            return redirect('product_manager_dashboard')
+
+    categories = Category.objects.all()
+    products = Product.objects.select_related('category').prefetch_related('variants').order_by('category__sort_order', 'name')
+
+    selected_cat = request.GET.get('category', '').strip()
+    stock_filter = request.GET.get('stock', '').strip()
+    q = request.GET.get('q', '').strip()
+
+    if selected_cat.isdigit():
+        products = products.filter(category_id=int(selected_cat))
+    if stock_filter == 'in':
+        products = products.filter(is_available=True)
+    elif stock_filter == 'out':
+        products = products.filter(is_available=False)
+    if q:
+        products = products.filter(Q(name__icontains=q) | Q(variants__label__icontains=q)).distinct()
+
+    all_products = Product.objects.all()
+    stats = {
+        'total_products': all_products.count(),
+        'in_stock': all_products.filter(is_available=True).count(),
+        'out_of_stock': all_products.filter(is_available=False).count(),
+        'total_variants': ProductVariant.objects.count(),
+    }
+    upload_report = request.session.pop('excel_upload_report', None)
+
+    return render(request, 'store/product_manager.html', {
+        'categories': categories,
+        'products': products,
+        'stats': stats,
+        'selected_cat': selected_cat,
+        'stock_filter': stock_filter,
+        'search_query': q,
+        'upload_report': upload_report,
+    })
+
+
+@staff_member_required(login_url='login')
+def download_rate_template(request):
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "QuickMart Rates"
+
+    headers = ['product_name', 'variant_label', 'price', 'mrp', 'is_available']
+    ws.append(headers)
+
+    variants = ProductVariant.objects.select_related('product', 'product__category').order_by(
+        'product__category__sort_order', 'product__name', 'id'
+    )
+    if variants.exists():
+        for v in variants:
+            ws.append([
+                v.product.name,
+                v.label,
+                v.price,
+                v.mrp if v.mrp is not None else '',
+                'Yes' if v.product.is_available else 'No',
+            ])
+    else:
+        ws.append(['Desi Tomato (Tamatar)', '500g', 18, 22, 'Yes'])
+        ws.append(['Onion (Pyaz)', '1Kg', 26, 30, 'Yes'])
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = 'attachment; filename="quickmart_rate_sheet.xlsx"'
+    return response
+
+
+@staff_member_required(login_url='login')
+def upload_rate_excel(request):
+    if request.method != 'POST':
+        return redirect('product_manager_dashboard')
+
+    excel_file = request.FILES.get('rate_file')
+    if not excel_file or not excel_file.name.lower().endswith('.xlsx'):
+        messages.error(request, "Kripya valid .xlsx Excel file hi upload karein.")
+        return redirect('product_manager_dashboard')
+
+    try:
+        wb = openpyxl.load_workbook(excel_file, data_only=True)
+        ws = wb.active
+    except Exception:
+        messages.error(request, "Excel file read nahi ho payi. File format check karein.")
+        return redirect('product_manager_dashboard')
+
+    rows = list(ws.iter_rows(values_only=True))
+    if len(rows) < 2:
+        messages.error(request, "Excel sheet mein header ke baad koi data row nahi mili.")
+        return redirect('product_manager_dashboard')
+
+    header_map = {}
+    for idx, col in enumerate(rows[0]):
+        if col is not None:
+            header_map[str(col).strip().lower()] = idx
+
+    required_cols = {'product_name', 'variant_label', 'price'}
+    if not required_cols.issubset(header_map.keys()):
+        messages.error(
+            request,
+            "Excel headers mein 'product_name', 'variant_label', aur 'price' hona zaroori hai."
+        )
+        return redirect('product_manager_dashboard')
+
+    updated_count = 0
+    skipped_rows = []
+
+    for row_num, row in enumerate(rows[1:], start=2):
+        raw_name = row[header_map['product_name']] if header_map['product_name'] < len(row) else None
+        raw_label = row[header_map['variant_label']] if header_map['variant_label'] < len(row) else None
+        raw_price = row[header_map['price']] if header_map['price'] < len(row) else None
+
+        if raw_name is None and raw_label is None and raw_price is None:
+            continue
+
+        prod_name = str(raw_name or '').strip()
+        var_label = str(raw_label or '').strip()
+
+        if not prod_name or not var_label:
+            skipped_rows.append(f"Row {row_num}: product_name ya variant_label khaali hai.")
+            continue
+
+        try:
+            new_price = int(round(float(raw_price)))
+            if new_price < 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            skipped_rows.append(f"Row {row_num} ({prod_name} - {var_label}): invalid price '{raw_price}'.")
+            continue
+
+        matched_products = Product.objects.filter(name__iexact=prod_name)
+        if not matched_products.exists():
+            skipped_rows.append(f"Row {row_num}: Product '{prod_name}' nahi mila.")
+            continue
+        if matched_products.count() > 1:
+            skipped_rows.append(f"Row {row_num}: '{prod_name}' naam ke 1 se zyada products hain (skip kiya gaya).")
+            continue
+
+        product = matched_products.first()
+
+        variants = list(product.variants.all())
+        target_variant = next(
+            (v for v in variants if v.label.strip().lower() == var_label.lower()),
+            None,
+        )
+        if not target_variant:
+            normalized_target = var_label.replace(' ', '').lower()
+            target_variant = next(
+                (v for v in variants if v.label.replace(' ', '').lower() == normalized_target),
+                None,
+            )
+
+        if not target_variant:
+            skipped_rows.append(f"Row {row_num}: '{prod_name}' ka pack '{var_label}' nahi mila.")
+            continue
+
+        target_variant.price = new_price
+
+        if 'mrp' in header_map and header_map['mrp'] < len(row):
+            raw_mrp = row[header_map['mrp']]
+            if raw_mrp is not None and str(raw_mrp).strip() != '':
+                try:
+                    new_mrp = int(round(float(raw_mrp)))
+                    if new_mrp >= 0:
+                        target_variant.mrp = new_mrp
+                except (TypeError, ValueError):
+                    pass
+
+        target_variant.save()
+
+        if 'is_available' in header_map and header_map['is_available'] < len(row):
+            raw_avail = row[header_map['is_available']]
+            if raw_avail is not None and str(raw_avail).strip() != '':
+                val = str(raw_avail).strip().lower()
+                if val in ('yes', 'true', '1', 'in stock', 'available'):
+                    if not product.is_available:
+                        product.is_available = True
+                        product.save(update_fields=['is_available'])
+                elif val in ('no', 'false', '0', 'out of stock', 'unavailable'):
+                    if product.is_available:
+                        product.is_available = False
+                        product.save(update_fields=['is_available'])
+
+        updated_count += 1
+
+    request.session['excel_upload_report'] = {
+        'updated_count': updated_count,
+        'skipped_rows': skipped_rows,
+    }
+    messages.success(request, f"Excel Rate Update complete: {updated_count} variant(s) update hue.")
+    return redirect('product_manager_dashboard')
