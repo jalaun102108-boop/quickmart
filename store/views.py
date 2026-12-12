@@ -1,5 +1,6 @@
 from datetime import date, timedelta
 from io import BytesIO
+import os
 import random
 import time
 
@@ -20,6 +21,29 @@ from .models import Category, CustomerProfile, Order, OrderItem, Product, Produc
 
 FREE_DELIVERY_THRESHOLD = 99
 DEFAULT_DELIVERY_FEE = 15
+
+
+def _delete_file_if_unused(file_name, storage, exclude_product_id=None):
+    if not file_name:
+        return
+
+    qs = Product.objects.filter(image=file_name)
+    if exclude_product_id is not None:
+        qs = qs.exclude(id=exclude_product_id)
+
+    if qs.exists():
+        return
+
+    try:
+        if storage and storage.exists(file_name):
+            storage.delete(file_name)
+    except Exception:
+        full_path = os.path.join(settings.MEDIA_ROOT, file_name)
+        if os.path.isfile(full_path):
+            try:
+                os.remove(full_path)
+            except OSError:
+                pass
 
 
 def _calculate_delivery(item_total):
@@ -207,7 +231,7 @@ def forgot_password_view(request):
             'user_id': user.id,
             'email': user.email,
             'otp': otp,
-            'expires_at': time.time() + 600,  # 10 minutes
+            'expires_at': time.time() + 600,
         }
 
         try:
@@ -590,6 +614,26 @@ def product_manager_dashboard(request):
             messages.success(request, f"'{product.name}' ({label}) add ho gaya.")
             return redirect('product_manager_dashboard')
 
+        elif action == 'update_product_image':
+            prod = get_object_or_404(Product, id=request.POST.get('product_id'))
+            new_image = request.FILES.get('image')
+
+            if not new_image:
+                messages.error(request, "Kripya nayi photo select karein.")
+                return redirect('product_manager_dashboard')
+
+            old_name = prod.image.name if prod.image else ''
+            old_storage = prod.image.storage if prod.image else None
+
+            prod.image = new_image
+            prod.save(update_fields=['image'])
+
+            if old_name and old_name != prod.image.name:
+                _delete_file_if_unused(old_name, old_storage, exclude_product_id=prod.id)
+
+            messages.success(request, f"'{prod.name}' ki image update ho gayi aur purani file hata di gayi.")
+            return redirect('product_manager_dashboard')
+
         elif action == 'toggle_stock':
             prod = get_object_or_404(Product, id=request.POST.get('product_id'))
             prod.is_available = not prod.is_available
@@ -829,3 +873,22 @@ def upload_rate_excel(request):
     }
     messages.success(request, f"Excel Rate Update complete: {updated_count} variant(s) update hue.")
     return redirect('product_manager_dashboard')
+
+
+def helpline_view(request):
+    cart = request.session.get('cart', {})
+    _, total_items, total_amount, _ = _get_cart_summary(cart)
+
+    support_info = {
+        'phone_display': '+91 98765 43210',
+        'phone_tel': '919876543210',
+        'whatsapp_number': '919876543210',
+        'email': 'support@quickmart.local',
+        'timings': 'Daily, 7:00 AM – 10:00 PM',
+        'service_area': 'Local Delivery Zone',
+    }
+    return render(request, 'store/helpline.html', {
+        'support': support_info,
+        'total_items': total_items,
+        'total_amount': total_amount,
+    })

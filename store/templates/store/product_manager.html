@@ -97,7 +97,7 @@
         }
         .prod-head {
             display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
-            padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 10px;
+            padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 8px;
         }
         .prod-info { display: flex; gap: 10px; align-items: center; min-width: 0; }
         .prod-thumb {
@@ -110,6 +110,14 @@
         .cat-pill {
             display: inline-block; font-size: 11px; font-weight: 700;
             background: #f3f4f6; color: #4b5563; padding: 2px 7px; border-radius: 6px; margin-top: 3px;
+        }
+
+        .img-update-form {
+            display: flex; gap: 6px; align-items: center;
+            margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #e5e7eb;
+        }
+        .img-update-form input[type="file"] {
+            flex: 1; min-width: 0; font-size: 11px; color: #4b5563;
         }
 
         .variant-form {
@@ -285,6 +293,14 @@
                         {% endif %}
                     </form>
                 </div>
+
+                <form method="post" enctype="multipart/form-data" class="img-update-form">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_product_image">
+                    <input type="hidden" name="product_id" value="{{ prod.id }}">
+                    <input type="file" name="image" accept="image/*" required>
+                    <button type="submit" class="btn">Update Photo</button>
+                </form>
 
                 <div class="mini-label">Pack | Selling Price (₹) | MRP (₹)</div>
                 {% for v in prod.variants.all %}
