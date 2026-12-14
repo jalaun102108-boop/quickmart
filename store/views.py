@@ -892,3 +892,41 @@ def helpline_view(request):
         'total_items': total_items,
         'total_amount': total_amount,
     })
+
+
+
+def product_detail(request, product_id):
+    product = get_object_or_404(
+        Product.objects.select_related('category').prefetch_related('variants'),
+        id=product_id,
+        is_available=True,
+    )
+    variant_list = list(product.variants.all())
+    selected_pack_id = request.GET.get('pack', '').strip()
+
+    active_variant = variant_list[0] if variant_list else None
+    if selected_pack_id and variant_list:
+        for v in variant_list:
+            if str(v.id) == selected_pack_id:
+                active_variant = v
+                break
+
+    similar_products = list(
+        Product.objects.filter(is_available=True, category=product.category)
+        .exclude(id=product.id)
+        .prefetch_related('variants')[:6]
+    )
+
+    cart = request.session.get('cart', {})
+    _, total_items, total_amount, total_savings = _get_cart_summary(cart)
+
+    return render(request, 'store/product_detail.html', {
+        'product': product,
+        'variants': variant_list,
+        'active_variant': active_variant,
+        'similar_products': similar_products,
+        'cart': cart,
+        'total_items': total_items,
+        'total_amount': total_amount,
+        'total_savings': total_savings,
+    })

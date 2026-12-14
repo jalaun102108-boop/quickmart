@@ -264,6 +264,11 @@
             padding: 3px 6px 4px; border-radius: 0 0 6px 6px;
             text-transform: uppercase;
         }
+        .p-detail-link {
+            text-decoration: none;
+            color: inherit;
+            display: block;
+        }
         .p-img-box {
             width: 100%; height: 108px;
             background: #f9fafb; border-radius: 9px;
@@ -280,6 +285,9 @@
             line-height: 1.25; min-height: 32px;
             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
             margin-bottom: 6px;
+        }
+        .p-detail-link:hover .p-title {
+            color: var(--qm-accent);
         }
 
         /* Variant Chips */
@@ -455,15 +463,17 @@
                             {% endif %}
 
                             <div>
-                                <div class="p-img-box">
-                                    {% if prod.image %}
-                                        <img src="{{ prod.image.url }}" alt="{{ prod.name }}" class="qm-prod-img" crossorigin="anonymous">
-                                    {% else %}
-                                        <span class="no-img">No Image</span>
-                                    {% endif %}
-                                </div>
+                                <a href="{% url 'product_detail' prod.id %}?pack={{ v.id }}" class="p-detail-link">
+                                    <div class="p-img-box">
+                                        {% if prod.image %}
+                                            <img src="{{ prod.image.url }}" alt="{{ prod.name }}" class="qm-prod-img" crossorigin="anonymous">
+                                        {% else %}
+                                            <span class="no-img">No Image</span>
+                                        {% endif %}
+                                    </div>
 
-                                <div class="p-title">{{ prod.name }}</div>
+                                    <div class="p-title">{{ prod.name }}</div>
+                                </a>
 
                                 <div class="variant-row">
                                     {% for opt in card.variants %}

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ product.name }} — QuickMart</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+        body { background: #f4f6f8; color: #111827; padding-bottom: 132px; overflow-x: hidden; }
+
+        /* Top Bar */
+        .pd-topbar {
+            position: sticky; top: 0; z-index: 40;
+            background: #ffffff; border-bottom: 1px solid #e5e7eb;
+            padding: 10px 14px;
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+        }
+        .pd-top-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+        .icon-btn {
+            width: 36px; height: 36px; border-radius: 999px;
+            border: 1px solid #e5e7eb; background: #f9fafb; color: #111827;
+            display: inline-flex; align-items: center; justify-content: center;
+            text-decoration: none; font-size: 16px; font-weight: 800; flex-shrink: 0;
+        }
+        .pd-top-title {
+            font-size: 14px; font-weight: 800; color: #111827;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .pd-top-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+        .mini-link {
+            text-decoration: none; font-size: 12px; font-weight: 700;
+            color: #0c831f; background: #e8f8ec; border: 1px solid #bbf7d0;
+            padding: 6px 10px; border-radius: 999px;
+        }
+
+        .pd-wrap { max-width: 920px; margin: 0 auto; }
+
+        /* Gallery Card with Dots */
+        .gallery-card {
+            background: #ffffff;
+            padding: 14px 14px 16px;
+            border-bottom: 1px solid #e5e7eb;
+            position: relative;
+        }
+        .gallery-stage {
+            position: relative;
+            width: 100%;
+            height: 270px;
+            border-radius: 14px;
+            background: #f9fafb;
+            border: 1px solid #eef2f6;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        @media (min-width: 680px) {
+            .gallery-stage { height: 340px; }
+        }
+        .gallery-track {
+            display: flex;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.3s ease;
+        }
+        .gallery-slide {
+            min-width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+        }
+        .gallery-slide img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            border-radius: 10px;
+        }
+        .arrow-btn {
+            position: absolute; top: 50%; transform: translateY(-50%);
+            width: 34px; height: 34px; border-radius: 999px;
+            border: 1px solid #e5e7eb; background: rgba(255,255,255,0.92);
+            color: #111827; font-size: 16px; font-weight: 800;
+            cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+        }
+        .arrow-btn.prev { left: 10px; }
+        .arrow-btn.next { right: 10px; }
+
+        .gallery-dots {
+            display: flex; justify-content: center; align-items: center; gap: 7px;
+            margin-top: 12px;
+        }
+        .dot-btn {
+            width: 8px; height: 8px; border-radius: 999px;
+            border: none; background: #d1d5db; cursor: pointer; padding: 0;
+            transition: all 0.2s ease;
+        }
+        .dot-btn.active {
+            width: 20px; background: #0c831f;
+        }
+
+        /* Info Block */
+        .info-card {
+            background: #ffffff;
+            padding: 16px 14px;
+            margin-top: 10px;
+            border-top: 1px solid #e5e7eb;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        .pd-title {
+            font-size: 19px; font-weight: 900; color: #111827;
+            line-height: 1.3; margin-bottom: 10px;
+        }
+        .details-toggle {
+            background: none; border: none; color: #0c831f;
+            font-size: 13px; font-weight: 800; cursor: pointer;
+            padding: 4px 0; display: inline-flex; align-items: center; gap: 4px;
+        }
+        .details-panel {
+            display: none;
+            margin-top: 8px; padding: 10px 12px;
+            background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px;
+            font-size: 12.5px; color: #374151; line-height: 1.55;
+        }
+        .details-panel.open { display: block; }
+
+        .pack-section { margin-top: 14px; }
+        .pack-heading { font-size: 12px; font-weight: 800; color: #4b5563; margin-bottom: 8px; }
+        .pack-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pack-chip {
+            text-decoration: none;
+            padding: 7px 12px; border-radius: 9px;
+            border: 1px solid #d1d5db; background: #ffffff; color: #1f2937;
+            font-size: 12px; font-weight: 700;
+        }
+        .pack-chip.active {
+            border-color: #0c831f; background: #e8f8ec; color: #0c831f;
+        }
+
+        /* Category Strip */
+        .cat-box {
+            background: #ffffff;
+            margin-top: 10px; padding: 14px;
+            border-top: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb;
+            display: flex; justify-content: space-between; align-items: center;
+            text-decoration: none; color: #111827;
+        }
+        .cat-box-left { display: flex; align-items: center; gap: 10px; }
+        .cat-badge {
+            width: 38px; height: 38px; border-radius: 10px;
+            background: #e8f8ec; color: #0c831f;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: 900; font-size: 15px;
+        }
+        .cat-box-title { font-size: 14px; font-weight: 800; }
+        .cat-box-sub { font-size: 12px; color: #6b7280; margin-top: 2px; }
+
+        /* Similar Products */
+        .similar-box {
+            background: #ffffff;
+            margin-top: 10px; padding: 14px;
+            border-top: 1px solid #e5e7eb; border-bottom: 1px solid #e5e7eb;
+        }
+        .similar-box h2 { font-size: 15px; font-weight: 800; margin-bottom: 10px; }
+        .sim-grid {
+            display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+        }
+        .sim-card {
+            text-decoration: none; color: #111827;
+            border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px;
+            background: #fff; display: flex; flex-direction: column;
+        }
+        .sim-img {
+            width: 100%; height: 86px; border-radius: 8px;
+            background: #f9fafb; overflow: hidden; margin-bottom: 6px;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .sim-img img { width: 100%; height: 100%; object-fit: cover; }
+        .sim-name {
+            font-size: 12px; font-weight: 700; line-height: 1.25;
+            display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+        }
+
+        /* Floating View Cart Pill (above bottom bar) */
+        .view-cart-float {
+            position: fixed; left: 10px; right: 10px; bottom: 78px; z-index: 45;
+            max-width: 640px; margin: 0 auto;
+            background: #065f46; color: #ffffff;
+            border-radius: 11px; padding: 9px 14px;
+            display: flex; justify-content: space-between; align-items: center;
+            text-decoration: none; box-shadow: 0 4px 12px rgba(0,0,0,0.18);
+            font-size: 13px; font-weight: 800;
+        }
+
+        /* Sticky Bottom Add-to-Cart Bar */
+        .bottom-atc-bar {
+            position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+            background: #ffffff; border-top: 1px solid #e5e7eb;
+            padding: 10px 14px;
+            box-shadow: 0 -4px 14px rgba(0,0,0,0.07);
+        }
+        .bottom-atc-inner {
+            max-width: 920px; margin: 0 auto;
+            display: flex; justify-content: space-between; align-items: center; gap: 12px;
+        }
+        .atc-pack { font-size: 12px; font-weight: 700; color: #4b5563; }
+        .atc-price-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; flex-wrap: wrap; }
+        .atc-price { font-size: 16px; font-weight: 900; color: #111827; }
+        .atc-mrp-wrap { font-size: 11px; color: #6b7280; }
+        .atc-mrp { text-decoration: line-through; }
+        .atc-off {
+            background: #dbeafe; color: #1d4ed8;
+            font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+        }
+        .atc-tax { font-size: 10.5px; color: #6b7280; margin-top: 1px; }
+
+        .atc-btn {
+            text-decoration: none; background: #0c831f; color: #ffffff;
+            padding: 11px 22px; border-radius: 10px;
+            font-size: 14px; font-weight: 800; white-space: nowrap;
+        }
+        .atc-stepper {
+            display: inline-flex; align-items: center;
+            background: #0c831f; color: #ffffff;
+            border-radius: 10px; overflow: hidden;
+        }
+        .atc-stepper a {
+            color: #ffffff; text-decoration: none;
+            font-size: 17px; font-weight: 800; padding: 9px 13px;
+        }
+        .atc-stepper span { font-size: 14px; font-weight: 800; padding: 0 6px; }
+    </style>
+</head>
+<body>
+
+<header class="pd-topbar">
+    <div class="pd-top-left">
+        <a href="{% url 'store_home' %}" class="icon-btn" title="Back">&larr;</a>
+        <div class="pd-top-title">{{ product.name }}</div>
+    </div>
+    <div class="pd-top-actions">
+        <a href="{% url 'store_home' %}?q={{ product.name|urlencode }}" class="icon-btn" title="Search">&#128269;</a>
+        <a href="{% url 'helpline' %}" class="mini-link">Helpline</a>
+    </div>
+</header>
+
+<div class="pd-wrap">
+    <!-- Multiple Gallery Images & Dots -->
+    <section class="gallery-card">
+        <div class="gallery-stage">
+            <div class="gallery-track" id="galleryTrack">
+                {% if product.image %}
+                    <div class="gallery-slide">
+                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 1">
+                    </div>
+                    <div class="gallery-slide">
+                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 2">
+                    </div>
+                    <div class="gallery-slide">
+                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 3">
+                    </div>
+                {% else %}
+                    <div class="gallery-slide">
+                        <span style="color:#9ca3af; font-size:13px;">No Image Available</span>
+                    </div>
+                {% endif %}
+            </div>
+
+            {% if product.image %}
+                <button type="button" class="arrow-btn prev" onclick="moveSlide(-1)" aria-label="Previous image">&lsaquo;</button>
+                <button type="button" class="arrow-btn next" onclick="moveSlide(1)" aria-label="Next image">&rsaquo;</button>
+            {% endif %}
+        </div>
+
+        {% if product.image %}
+            <div class="gallery-dots" id="galleryDots">
+                <button type="button" class="dot-btn active" onclick="goToSlide(0)" aria-label="Slide 1"></button>
+                <button type="button" class="dot-btn" onclick="goToSlide(1)" aria-label="Slide 2"></button>
+                <button type="button" class="dot-btn" onclick="goToSlide(2)" aria-label="Slide 3"></button>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- Product Title & Details -->
+    <section class="info-card">
+        <h1 class="pd-title">{{ product.name }}</h1>
+
+        <button type="button" class="details-toggle" onclick="toggleDetails()">
+            View product details <span id="detailsArrow">&#9662;</span>
+        </button>
+        <div class="details-panel" id="detailsPanel">
+            <div><strong>Category:</strong> {{ product.category.name }}</div>
+            <div><strong>Availability:</strong> {% if product.is_available %}In Stock{% else %}Out of Stock{% endif %}</div>
+            {% if variants %}
+                <div><strong>Available Packs:</strong> {% for opt in variants %}{{ opt.label }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            {% endif %}
+        </div>
+
+        {% if variants %}
+            <div class="pack-section">
+                <div class="pack-heading">Select Pack Size</div>
+                <div class="pack-chips">
+                    {% for opt in variants %}
+                        <a href="?pack={{ opt.id }}" class="pack-chip {% if active_variant and opt.id == active_variant.id %}active{% endif %}">
+                            {{ opt.label }} &mdash; &#8377;{{ opt.price }}
+                        </a>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- Category Link -->
+    <a href="{% url 'category_products' product.category.slug %}" class="cat-box">
+        <div class="cat-box-left">
+            <div class="cat-badge">{{ product.category.name|slice:":1" }}</div>
+            <div>
+                <div class="cat-box-title">{{ product.category.name }}</div>
+                <div class="cat-box-sub">Explore all products</div>
+            </div>
+        </div>
+        <span style="font-size:18px; color:#6b7280;">&rsaquo;</span>
+    </a>
+
+    <!-- Similar Products -->
+    {% if similar_products %}
+        <section class="similar-box">
+            <h2>Similar products</h2>
+            <div class="sim-grid">
+                {% for sim in similar_products %}
+                    <a href="{% url 'product_detail' sim.id %}" class="sim-card">
+                        <div class="sim-img">
+                            {% if sim.image %}
+                                <img src="{{ sim.image.url }}" alt="{{ sim.name }}">
+                            {% else %}
+                                <span style="font-size:10px; color:#9ca3af;">No Img</span>
+                            {% endif %}
+                        </div>
+                        <div class="sim-name">{{ sim.name }}</div>
+                    </a>
+                {% endfor %}
+            </div>
+        </section>
+    {% endif %}
+</div>
+
+{% if total_items > 0 %}
+    <a href="{% url 'cart_detail' %}" class="view-cart-float">
+        <span>{{ total_items }} item{% if total_items > 1 %}s{% endif %} &bull; &#8377;{{ total_amount }}</span>
+        <span>View Cart &#9656;</span>
+    </a>
+{% endif %}
+
+{% if active_variant %}
+    <div class="bottom-atc-bar">
+        <div class="bottom-atc-inner">
+            <div>
+                <div class="atc-pack">{{ active_variant.label }}</div>
+                <div class="atc-price-row">
+                    <span class="atc-price">&#8377;{{ active_variant.price }}</span>
+                    {% if active_variant.mrp and active_variant.mrp > active_variant.price %}
+                        <span class="atc-mrp-wrap">MRP <span class="atc-mrp">&#8377;{{ active_variant.mrp }}</span></span>
+                        {% if active_variant.discount_percent > 0 %}
+                            <span class="atc-off">{{ active_variant.discount_percent }}% OFF</span>
+                        {% endif %}
+                    {% endif %}
+                </div>
+                <div class="atc-tax">Inclusive of all taxes</div>
+            </div>
+
+            <div>
+                {% with vid_str=active_variant.id|stringformat:"s" %}
+                    {% if vid_str in cart %}
+                        <div class="atc-stepper">
+                            <a href="{% url 'update_cart' active_variant.id 'remove' %}">&minus;</a>
+                            {% for k, q in cart.items %}
+                                {% if k == vid_str %}<span>{{ q }}</span>{% endif %}
+                            {% endfor %}
+                            <a href="{% url 'update_cart' active_variant.id 'add' %}">+</a>
+                        </div>
+                    {% else %}
+                        <a href="{% url 'update_cart' active_variant.id 'add' %}" class="atc-btn">Add to cart</a>
+                    {% endif %}
+                {% endwith %}
+            </div>
+        </div>
+    </div>
+{% endif %}
+
+<script>
+(function () {
+    let currentSlide = 0;
+    const track = document.getElementById('galleryTrack');
+    const dots = Array.from(document.querySelectorAll('#galleryDots .dot-btn'));
+    const totalSlides = dots.length;
+
+    window.goToSlide = function (index) {
+        if (!track || totalSlides === 0) return;
+        currentSlide = (index + totalSlides) % totalSlides;
+        track.style.transform = `translateX(-${currentSlide * 100}%)`;
+        dots.forEach((dot, i) => dot.classList.toggle('active', i === currentSlide));
+    };
+
+    window.moveSlide = function (step) {
+        goToSlide(currentSlide + step);
+    };
+
+    window.toggleDetails = function () {
+        const panel = document.getElementById('detailsPanel');
+        const arrow = document.getElementById('detailsArrow');
+        if (!panel) return;
+        const isOpen = panel.classList.toggle('open');
+        if (arrow) arrow.innerHTML = isOpen ? '&#9652;' : '&#9662;';
+    };
+})();
+</script>
+
+</body>
+</html>

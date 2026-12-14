@@ -23,4 +23,5 @@ urlpatterns = [
     path('dashboard/products/rate-template/', views.download_rate_template, name='download_rate_template'),
     path('dashboard/products/upload-rates/', views.upload_rate_excel, name='upload_rate_excel'),
     path('helpline/', views.helpline_view, name='helpline'),
+    path('product/<int:product_id>/', views.product_detail, name='product_detail'),
 ]
