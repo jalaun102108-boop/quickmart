@@ -7,10 +7,10 @@
     <title>QuickMart — Product &amp; Rate Manager</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
-        body { background: #f4f6f8; color: #1c1c1c; padding-bottom: 40px; }
+        body { background: #eef2f6; color: #1c1c1c; padding-bottom: 40px; }
 
         .topbar {
-            background: #ffffff; border-bottom: 1px solid #e5e7eb;
+            background: #ffffff; border-bottom: 1px solid #d1d5db;
             padding: 12px 16px; position: sticky; top: 0; z-index: 30;
         }
         .topbar-inner {
@@ -22,13 +22,16 @@
         .nav-links { display: flex; flex-wrap: wrap; gap: 8px; }
         .btn {
             display: inline-block; text-decoration: none; font-size: 12px; font-weight: 700;
-            padding: 7px 12px; border-radius: 8px; border: 1px solid #d1d5db;
+            padding: 7px 12px; border-radius: 8px; border: 1px solid #cbd5e1;
             background: #fff; color: #1f2937; cursor: pointer;
         }
         .btn-green { background: #0c831f; color: #fff; border-color: #0c831f; }
         .btn-green:hover { background: #096818; }
-        .btn-blue { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-        .btn-red { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+        .btn-blue { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
+        .btn-blue:hover { background: #bfdbfe; }
+        .btn-amber { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
+        .btn-amber:hover { background: #fde68a; }
+        .btn-red { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
 
         .wrap { max-width: 1180px; margin: 14px auto; padding: 0 12px; }
 
@@ -39,98 +42,280 @@
         }
         .msg-box.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
 
-        /* Summary Strip */
+        /* Summary Strip with Distinct Colored Boxes */
         .stats-grid {
             display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px;
         }
         @media (min-width: 720px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
         .stat-card {
-            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px;
+            background: #fff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 12px 14px;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
         }
-        .stat-label { font-size: 11px; color: #6b7280; font-weight: 700; text-transform: uppercase; }
-        .stat-val { font-size: 20px; font-weight: 800; color: #111827; margin-top: 4px; }
+        .stat-card-total {
+            background: #f0f7ff; border-color: #93c5fd; border-left: 5px solid #1d4ed8;
+        }
+        .stat-card-total .stat-label { color: #1e40af; }
 
-        /* Dual Action Panels: Excel Upload + Add Product */
-        .panels-grid {
-            display: grid; grid-template-columns: 1fr; gap: 12px; margin-bottom: 16px;
+        .stat-card-in {
+            background: #eafaf0; border-color: #86efac; border-left: 5px solid #0c831f;
         }
-        @media (min-width: 860px) { .panels-grid { grid-template-columns: 1fr 1.3fr; } }
+        .stat-card-in .stat-label { color: #166534; }
+
+        .stat-card-out {
+            background: #fef2f2; border-color: #fca5a5; border-left: 5px solid #dc2626;
+        }
+        .stat-card-out .stat-label { color: #991b1b; }
+
+        .stat-card-var {
+            background: #fef9e7; border-color: #fcd34d; border-left: 5px solid #b45309;
+        }
+        .stat-card-var .stat-label { color: #92400e; }
+
+        .stat-label { font-size: 11px; color: #6b7280; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; }
+        .stat-val { font-size: 22px; font-weight: 900; color: #111827; margin-top: 5px; }
+
+        /* Attention / Low-Stock & Missing-Variant Snapshot */
+        .snapshot-card {
+            background: #fff7ed;
+            border: 1.5px solid #fdba74;
+            border-left: 6px solid #ea580c;
+            border-radius: 12px;
+            padding: 12px 14px;
+            margin-bottom: 14px;
+        }
+        .snapshot-row {
+            font-size: 12.5px;
+            color: #7c2d12;
+            line-height: 1.5;
+        }
+        .snapshot-row + .snapshot-row {
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px dashed #fed7aa;
+        }
+        .snap-pill-out {
+            display: inline-block;
+            margin: 3px 4px 0 0;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: #fee2e2;
+            border: 1px solid #fca5a5;
+            color: #991b1b;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 11.5px;
+        }
+        .snap-pill-out:hover { background: #fecaca; }
+        .snap-pill-var {
+            display: inline-block;
+            margin: 3px 4px 0 0;
+            padding: 2px 9px;
+            border-radius: 999px;
+            background: #fef3c7;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+            text-decoration: none;
+            font-weight: 700;
+            font-size: 11.5px;
+        }
+        .snap-pill-var:hover { background: #fde68a; }
+
+        /* Dual Action Panels: Clearly Distinct Colors */
+        .panels-grid {
+            display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px;
+        }
+        @media (min-width: 860px) { .panels-grid { grid-template-columns: 1fr 1.35fr; } }
 
         .card {
-            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 14px;
+            background: #fff; border: 1px solid #d1d5db; border-radius: 12px; padding: 14px;
         }
-        .card h3 { font-size: 15px; font-weight: 800; color: #111827; margin-bottom: 6px; }
-        .card p.hint { font-size: 12px; color: #6b7280; line-height: 1.4; margin-bottom: 10px; }
+        .panel-tag {
+            display: inline-block; font-size: 10px; font-weight: 800;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            padding: 3px 8px; border-radius: 999px; margin-bottom: 8px;
+        }
+
+        .card-excel {
+            background: #eef4ff;
+            border: 1.5px solid #93c5fd;
+            border-left: 6px solid #1d4ed8;
+        }
+        .card-excel .panel-tag { background: #1d4ed8; color: #ffffff; }
+        .card-excel h3 { color: #1e3a8a; }
+
+        .card-add-prod {
+            background: #eafaf0;
+            border: 1.5px solid #86efac;
+            border-left: 6px solid #0c831f;
+        }
+        .card-add-prod .panel-tag { background: #0c831f; color: #ffffff; }
+        .card-add-prod h3 { color: #065f46; }
+
+        .card h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
+        .card p.hint { font-size: 12px; color: #374151; line-height: 1.4; margin-bottom: 10px; }
 
         .form-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-        .form-row input, .form-row select {
-            flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #d1d5db;
-            border-radius: 8px; font-size: 13px; background: #f9fafb;
+        .form-row input, .form-row select, .form-row textarea {
+            flex: 1; min-width: 120px; padding: 8px 10px; border: 1px solid #94a3b8;
+            border-radius: 8px; font-size: 13px; background: #ffffff;
         }
-        .form-row input:focus, .form-row select:focus { border-color: #0c831f; background: #fff; outline: none; }
+        .form-row textarea {
+            width: 100%; min-height: 58px; resize: vertical; line-height: 1.4;
+        }
+        .form-row input:focus, .form-row select:focus, .form-row textarea:focus {
+            border-color: #0c831f; background: #fff; outline: none;
+        }
+        .card-excel .form-row input:focus, .card-excel .form-row select:focus {
+            border-color: #1d4ed8;
+        }
+        .file-field-label {
+            font-size: 11px; font-weight: 700; color: #374151; display: block; margin-bottom: 3px;
+        }
 
         .report-box {
             margin-top: 10px; padding: 10px; border-radius: 8px;
-            background: #fffbeb; border: 1px solid #fde68a; font-size: 12px; color: #92400e;
+            background: #fffbeb; border: 1px solid #f59e0b; font-size: 12px; color: #92400e;
         }
         .report-box ul { margin-top: 6px; padding-left: 18px; }
 
-        /* Filter Bar */
+        /* Designed Search & Filter Bar */
         .filter-bar {
-            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px;
-            padding: 10px 12px; margin-bottom: 12px;
+            background: #f8fafc;
+            border: 1.5px solid #93c5fd;
+            border-left: 5px solid #0284c7;
+            border-radius: 12px;
+            padding: 10px 12px;
+            margin-bottom: 14px;
             display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+            box-shadow: 0 1px 4px rgba(2, 132, 199, 0.08);
+        }
+        .filter-tag {
+            font-size: 10.5px; font-weight: 800; text-transform: uppercase;
+            background: #e0f2fe; color: #0369a1; border: 1px solid #7dd3fc;
+            padding: 5px 9px; border-radius: 7px; white-space: nowrap;
         }
         .filter-bar input, .filter-bar select {
-            padding: 7px 10px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 13px;
+            padding: 7px 10px; border: 1px solid #94a3b8; border-radius: 8px;
+            font-size: 13px; background: #ffffff; color: #111827;
+        }
+        .filter-bar input:focus, .filter-bar select:focus {
+            border-color: #0284c7; outline: none;
         }
         .filter-bar input { flex: 1; min-width: 170px; }
 
         /* Product Cards Grid */
         .prod-list {
-            display: grid; grid-template-columns: 1fr; gap: 12px;
+            display: grid; grid-template-columns: 1fr; gap: 14px;
         }
         @media (min-width: 780px) { .prod-list { grid-template-columns: repeat(2, 1fr); } }
 
         .prod-item {
-            background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px;
+            background: #ffffff; border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 12px;
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
         }
         .prod-head {
             display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
-            padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; margin-bottom: 8px;
+            padding-bottom: 10px; border-bottom: 1px solid #e2e8f0; margin-bottom: 10px;
         }
         .prod-info { display: flex; gap: 10px; align-items: center; min-width: 0; }
         .prod-thumb {
-            width: 52px; height: 52px; border-radius: 10px; background: #f3f4f6;
+            width: 52px; height: 52px; border-radius: 10px; background: #f1f5f9;
+            border: 1px solid #cbd5e1;
             overflow: hidden; flex-shrink: 0; display: flex; align-items: center; justify-content: center;
-            font-size: 10px; color: #9ca3af;
+            font-size: 10px; color: #64748b;
         }
         .prod-thumb img { width: 100%; height: 100%; object-fit: cover; }
-        .prod-name { font-size: 14px; font-weight: 800; color: #111827; }
+        .prod-name { font-size: 14px; font-weight: 800; color: #0f172a; }
         .cat-pill {
             display: inline-block; font-size: 11px; font-weight: 700;
-            background: #f3f4f6; color: #4b5563; padding: 2px 7px; border-radius: 6px; margin-top: 3px;
+            background: #e2e8f0; color: #334155; padding: 2px 8px; border-radius: 6px; margin-top: 3px;
         }
 
         .img-update-form {
             display: flex; gap: 6px; align-items: center;
-            margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px dashed #e5e7eb;
         }
         .img-update-form input[type="file"] {
-            flex: 1; min-width: 0; font-size: 11px; color: #4b5563;
+            flex: 1; min-width: 0; font-size: 11px; color: #334155;
         }
+
+        /* Distinct Colored Sub-Blocks inside Each Product Card */
+        .sub-section {
+            margin-bottom: 10px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            border: 1.5px solid #cbd5e1;
+        }
+        .sub-section-photo {
+            background: #e2e8f0;
+            border-color: #94a3b8;
+        }
+        .sub-section-photo .mini-label { color: #1e293b; }
+
+        .sub-section-details {
+            background: #e0f2fe;
+            border-color: #7dd3fc;
+        }
+        .sub-section-details .mini-label { color: #0369a1; }
+
+        .sub-section-gallery {
+            background: #fef3c7;
+            border-color: #fbbf24;
+        }
+        .sub-section-gallery .mini-label { color: #92400e; }
+
+        .sub-section-rates {
+            background: #dcfce7;
+            border-color: #4ade80;
+            margin-bottom: 0;
+        }
+        .sub-section-rates .mini-label { color: #166534; }
+
+        .details-edit-form {
+            display: flex; flex-direction: column; gap: 6px;
+        }
+        .details-edit-form textarea {
+            width: 100%; min-height: 54px; padding: 7px 9px;
+            border: 1px solid #38bdf8; border-radius: 8px; font-size: 12px;
+            background: #ffffff; resize: vertical; line-height: 1.4;
+        }
+        .details-edit-form textarea:focus {
+            border-color: #0284c7; outline: none;
+        }
+        .details-save-row {
+            display: flex; justify-content: flex-end;
+        }
+
+        .gallery-thumbs-row {
+            display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px;
+        }
+        .g-thumb-card {
+            position: relative; width: 56px; height: 56px;
+            border-radius: 8px; border: 1.5px solid #d97706; background: #ffffff;
+            overflow: hidden;
+        }
+        .g-thumb-card img {
+            width: 100%; height: 100%; object-fit: cover; display: block;
+        }
+        .g-del-btn {
+            position: absolute; top: 2px; right: 2px;
+            width: 18px; height: 18px; border-radius: 999px;
+            border: none; background: rgba(185, 28, 28, 0.95); color: #ffffff;
+            font-size: 12px; font-weight: 900; line-height: 1;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .g-del-btn:hover { background: #991b1b; }
 
         .variant-form {
             display: grid; grid-template-columns: 1.1fr 0.9fr 0.9fr auto;
             gap: 6px; align-items: center; margin-bottom: 6px;
         }
         .variant-form input {
-            width: 100%; padding: 6px 8px; border: 1px solid #d1d5db; border-radius: 7px; font-size: 12px;
+            width: 100%; padding: 6px 8px; border: 1px solid #86efac; border-radius: 7px; font-size: 12px; background: #ffffff;
         }
         .add-pack-box {
-            margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e5e7eb;
+            margin-top: 8px; padding-top: 8px; border-top: 1px dashed #22c55e;
         }
-        .mini-label { font-size: 11px; font-weight: 700; color: #6b7280; margin-bottom: 4px; }
+        .mini-label { font-size: 11.5px; font-weight: 800; margin-bottom: 5px; }
     </style>
 </head>
 <body>
@@ -161,27 +346,51 @@
 
     <!-- Summary Cards -->
     <div class="stats-grid">
-        <div class="stat-card">
+        <div class="stat-card stat-card-total">
             <div class="stat-label">Total Products</div>
             <div class="stat-val">{{ stats.total_products }}</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-card-in">
             <div class="stat-label">In Stock</div>
             <div class="stat-val" style="color:#0c831f;">{{ stats.in_stock }}</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-card-out">
             <div class="stat-label">Out of Stock</div>
             <div class="stat-val" style="color:#dc2626;">{{ stats.out_of_stock }}</div>
         </div>
-        <div class="stat-card">
+        <div class="stat-card stat-card-var">
             <div class="stat-label">Total Pack Variants</div>
-            <div class="stat-val">{{ stats.total_variants }}</div>
+            <div class="stat-val" style="color:#92400e;">{{ stats.total_variants }}</div>
         </div>
     </div>
 
+    <!-- Attention Snapshot: Out of Stock & 0-Variant Products -->
+    {% if out_of_stock_products or no_variant_products %}
+        <div class="snapshot-card">
+            <span class="panel-tag" style="background:#ea580c; color:#ffffff;">Attention Snapshot</span>
+            {% if out_of_stock_products %}
+                <div class="snapshot-row">
+                    <strong>Out of Stock ({{ out_of_stock_products|length }}):</strong>
+                    {% for item in out_of_stock_products %}
+                        <a href="?stock=out&q={{ item.name|urlencode }}" class="snap-pill-out">{{ item.name }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            {% if no_variant_products %}
+                <div class="snapshot-row">
+                    <strong>0 Pack Variants — Storefront par nahi dikhenge ({{ no_variant_products|length }}):</strong>
+                    {% for item in no_variant_products %}
+                        <a href="?stock=no_variant&q={{ item.name|urlencode }}" class="snap-pill-var">{{ item.name }}</a>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    {% endif %}
+
     <!-- Bulk Excel Rate Upload + Add Product -->
     <div class="panels-grid">
-        <div class="card">
+        <div class="card card-excel">
+            <span class="panel-tag">Excel Rate Sheet</span>
             <h3>Bulk Rate Update via Excel (.xlsx)</h3>
             <p class="hint">
                 Pehle current rate sheet download karein, Excel mein <strong>price</strong> / <strong>mrp</strong> edit karein, aur wapas upload karein. Lookup <strong>product_name</strong> + <strong>variant_label</strong> se hota hai.
@@ -212,9 +421,10 @@
             {% endif %}
         </div>
 
-        <div class="card">
+        <div class="card card-add-prod">
+            <span class="panel-tag">New Item Form</span>
             <h3>+ Add New Product</h3>
-            <p class="hint">Naya product aur uska pehla pack size (jaise 500g ya 1Kg) ek saath jodein.</p>
+            <p class="hint">Naya product, pehla pack size, details aur gallery photos ek saath jodein.</p>
             <form method="post" enctype="multipart/form-data">
                 {% csrf_token %}
                 <input type="hidden" name="action" value="add_product">
@@ -232,8 +442,20 @@
                     <input type="number" name="price" placeholder="Selling Price (₹)" min="0" required>
                     <input type="number" name="mrp" placeholder="MRP (₹ optional)" min="0">
                 </div>
-                <div class="form-row" style="align-items: center;">
-                    <input type="file" name="image" accept="image/*">
+                <div class="form-row">
+                    <textarea name="details" placeholder="Product details (optional: freshness, origin, storage tips...)"></textarea>
+                </div>
+                <div class="form-row" style="align-items: flex-end;">
+                    <div style="flex:1; min-width:150px;">
+                        <span class="file-field-label">Main Cover Photo</span>
+                        <input type="file" name="image" accept="image/*" style="width:100%;">
+                    </div>
+                    <div style="flex:1; min-width:150px;">
+                        <span class="file-field-label">Gallery Photos (Multiple)</span>
+                        <input type="file" name="gallery_images" accept="image/*" multiple style="width:100%;">
+                    </div>
+                </div>
+                <div class="form-row" style="align-items: center; justify-content: space-between; margin-bottom: 0;">
                     <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
                         <input type="checkbox" name="is_available" checked style="min-width:auto;"> In Stock
                     </label>
@@ -245,6 +467,7 @@
 
     <!-- Search & Filter -->
     <form method="get" class="filter-bar">
+        <span class="filter-tag">Search &amp; Filter</span>
         <input type="text" name="q" value="{{ search_query }}" placeholder="Search product or pack...">
         <select name="category">
             <option value="">All Categories</option>
@@ -258,6 +481,7 @@
             <option value="">All Stock Status</option>
             <option value="in" {% if stock_filter == 'in' %}selected{% endif %}>In Stock</option>
             <option value="out" {% if stock_filter == 'out' %}selected{% endif %}>Out of Stock</option>
+            <option value="no_variant" {% if stock_filter == 'no_variant' %}selected{% endif %}>No Pack (0 Variants)</option>
         </select>
         <button type="submit" class="btn btn-green">Filter</button>
         <a href="{% url 'product_manager_dashboard' %}" class="btn">Reset</a>
@@ -294,45 +518,65 @@
                     </form>
                 </div>
 
-                <form method="post" enctype="multipart/form-data" class="img-update-form">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="update_product_image">
-                    <input type="hidden" name="product_id" value="{{ prod.id }}">
-                    <input type="file" name="image" accept="image/*" required>
-                    <button type="submit" class="btn">Update Photo</button>
-                </form>
-
-                <div class="mini-label">Pack | Selling Price (₹) | MRP (₹)</div>
-                {% for v in prod.variants.all %}
-                    <form method="post" class="variant-form">
+                <!-- Main Cover Photo Update -->
+                <div class="sub-section sub-section-photo">
+                    <div class="mini-label">Main Cover Photo</div>
+                    <form method="post" enctype="multipart/form-data" class="img-update-form">
                         {% csrf_token %}
-                        <input type="hidden" name="action" value="update_variant">
-                        <input type="hidden" name="variant_id" value="{{ v.id }}">
-                        <input type="text" name="label" value="{{ v.label }}" required>
-                        <input type="number" name="price" value="{{ v.price }}" min="0" required>
-                        <input type="number" name="mrp" value="{{ v.mrp|default_if_none:'' }}" placeholder="MRP" min="0">
-                        <button type="submit" class="btn btn-green">Save</button>
-                    </form>
-                {% endfor %}
-
-                <div class="add-pack-box">
-                    <div class="mini-label">+ Add Another Pack Size</div>
-                    <form method="post" class="variant-form" style="margin-bottom:0;">
-                        {% csrf_token %}
-                        <input type="hidden" name="action" value="add_variant">
+                        <input type="hidden" name="action" value="update_product_image">
                         <input type="hidden" name="product_id" value="{{ prod.id }}">
-                        <input type="text" name="label" placeholder="e.g. 1Kg" required>
-                        <input type="number" name="price" placeholder="Price" min="0" required>
-                        <input type="number" name="mrp" placeholder="MRP" min="0">
-                        <button type="submit" class="btn btn-blue">Add</button>
+                        <input type="file" name="image" accept="image/*" required>
+                        <button type="submit" class="btn">Update Photo</button>
                     </form>
                 </div>
-            </div>
-        {% empty %}
-            <div class="card">Koi product nahi mila.</div>
-        {% endfor %}
-    </div>
 
-</div>
-</body>
-</html>
+                <!-- Product Details Textarea -->
+                <div class="sub-section sub-section-details">
+                    <div class="mini-label">Product Details (Detail Page par dikhega)</div>
+                    <form method="post" class="details-edit-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_product_details">
+                        <input type="hidden" name="product_id" value="{{ prod.id }}">
+                        <textarea name="details" placeholder="Quality, origin, storage ya pack details likhein...">{{ prod.details }}</textarea>
+                        <div class="details-save-row">
+                            <button type="submit" class="btn btn-blue">Save Details</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Multiple Gallery Upload + Delete Thumbnails -->
+                <div class="sub-section sub-section-gallery">
+                    <div class="mini-label">Gallery Photos ({{ prod.gallery_images.count }})</div>
+                    {% if prod.gallery_images.all %}
+                        <div class="gallery-thumbs-row">
+                            {% for g_img in prod.gallery_images.all %}
+                                <div class="g-thumb-card">
+                                    <img src="{{ g_img.image.url }}" alt="{{ prod.name }} gallery">
+                                    <form method="post">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="action" value="delete_gallery_image">
+                                        <input type="hidden" name="gallery_id" value="{{ g_img.id }}">
+                                        <button type="submit" class="g-del-btn" title="Delete gallery photo">&times;</button>
+                                    </form>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                    <form method="post" enctype="multipart/form-data" class="img-update-form">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_gallery_images">
+                        <input type="hidden" name="product_id" value="{{ prod.id }}">
+                        <input type="file" name="gallery_images" accept="image/*" multiple required>
+                        <button type="submit" class="btn btn-amber">+ Add Gallery</button>
+                    </form>
+                </div>
+
+                <!-- Pack Variants & Rates -->
+                <div class="sub-section sub-section-rates">
+                    <div class="mini-label">Pack | Selling Price (₹) | MRP (₹)</div>
+                    {% for v in prod.variants.all %}
+                        <form method="post" class="variant-form">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="update_variant">
+                            <input type="hidden" name="variant_id" value="{{ v.id }}">
+                            <input type="text" name="label" value="{{ v.label }}" required>

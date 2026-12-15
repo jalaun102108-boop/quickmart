@@ -134,9 +134,13 @@
             padding: 7px 12px; border-radius: 9px;
             border: 1px solid #d1d5db; background: #ffffff; color: #1f2937;
             font-size: 12px; font-weight: 700;
+            display: inline-flex; align-items: center; gap: 6px;
         }
         .pack-chip.active {
             border-color: #0c831f; background: #e8f8ec; color: #0c831f;
+        }
+        .pack-chip .deselect-x {
+            font-size: 14px; font-weight: 900; line-height: 1; opacity: 0.85;
         }
 
         /* Category Strip */
@@ -231,6 +235,9 @@
             font-size: 17px; font-weight: 800; padding: 9px 13px;
         }
         .atc-stepper span { font-size: 14px; font-weight: 800; padding: 0 6px; }
+        .atc-empty-msg {
+            font-size: 13px; font-weight: 700; color: #6b7280; padding: 8px 0;
+        }
     </style>
 </head>
 <body>
@@ -251,16 +258,12 @@
     <section class="gallery-card">
         <div class="gallery-stage">
             <div class="gallery-track" id="galleryTrack">
-                {% if product.image %}
-                    <div class="gallery-slide">
-                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 1">
-                    </div>
-                    <div class="gallery-slide">
-                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 2">
-                    </div>
-                    <div class="gallery-slide">
-                        <img src="{{ product.image.url }}" alt="{{ product.name }} - View 3">
-                    </div>
+                {% if gallery_urls %}
+                    {% for img_url in gallery_urls %}
+                        <div class="gallery-slide">
+                            <img src="{{ img_url }}" alt="{{ product.name }} - Photo {{ forloop.counter }}">
+                        </div>
+                    {% endfor %}
                 {% else %}
                     <div class="gallery-slide">
                         <span style="color:#9ca3af; font-size:13px;">No Image Available</span>
@@ -268,17 +271,17 @@
                 {% endif %}
             </div>
 
-            {% if product.image %}
+            {% if gallery_urls|length > 1 %}
                 <button type="button" class="arrow-btn prev" onclick="moveSlide(-1)" aria-label="Previous image">&lsaquo;</button>
                 <button type="button" class="arrow-btn next" onclick="moveSlide(1)" aria-label="Next image">&rsaquo;</button>
             {% endif %}
         </div>
 
-        {% if product.image %}
+        {% if gallery_urls|length > 1 %}
             <div class="gallery-dots" id="galleryDots">
-                <button type="button" class="dot-btn active" onclick="goToSlide(0)" aria-label="Slide 1"></button>
-                <button type="button" class="dot-btn" onclick="goToSlide(1)" aria-label="Slide 2"></button>
-                <button type="button" class="dot-btn" onclick="goToSlide(2)" aria-label="Slide 3"></button>
+                {% for img_url in gallery_urls %}
+                    <button type="button" class="dot-btn {% if forloop.first %}active{% endif %}" onclick="goToSlide({{ forloop.counter0 }})" aria-label="Slide {{ forloop.counter }}"></button>
+                {% endfor %}
             </div>
         {% endif %}
     </section>
@@ -291,6 +294,9 @@
             View product details <span id="detailsArrow">&#9662;</span>
         </button>
         <div class="details-panel" id="detailsPanel">
+            {% if product.details %}
+                <div style="margin-bottom:8px;">{{ product.details|linebreaksbr }}</div>
+            {% endif %}
             <div><strong>Category:</strong> {{ product.category.name }}</div>
             <div><strong>Availability:</strong> {% if product.is_available %}In Stock{% else %}Out of Stock{% endif %}</div>
             {% if variants %}
@@ -300,12 +306,19 @@
 
         {% if variants %}
             <div class="pack-section">
-                <div class="pack-heading">Select Pack Size</div>
+                <div class="pack-heading">Select Pack Size (Tap again to deselect)</div>
                 <div class="pack-chips">
                     {% for opt in variants %}
-                        <a href="?pack={{ opt.id }}" class="pack-chip {% if active_variant and opt.id == active_variant.id %}active{% endif %}">
-                            {{ opt.label }} &mdash; &#8377;{{ opt.price }}
-                        </a>
+                        {% if active_variant and opt.id == active_variant.id %}
+                            <a href="?pack=none" class="pack-chip active" title="Tap to deselect">
+                                <span>{{ opt.label }} &mdash; &#8377;{{ opt.price }}</span>
+                                <span class="deselect-x">&times;</span>
+                            </a>
+                        {% else %}
+                            <a href="?pack={{ opt.id }}" class="pack-chip">
+                                {{ opt.label }} &mdash; &#8377;{{ opt.price }}
+                            </a>
+                        {% endif %}
                     {% endfor %}
                 </div>
             </div>
@@ -353,38 +366,42 @@
     </a>
 {% endif %}
 
-{% if active_variant %}
+{% if variants %}
     <div class="bottom-atc-bar">
         <div class="bottom-atc-inner">
-            <div>
-                <div class="atc-pack">{{ active_variant.label }}</div>
-                <div class="atc-price-row">
-                    <span class="atc-price">&#8377;{{ active_variant.price }}</span>
-                    {% if active_variant.mrp and active_variant.mrp > active_variant.price %}
-                        <span class="atc-mrp-wrap">MRP <span class="atc-mrp">&#8377;{{ active_variant.mrp }}</span></span>
-                        {% if active_variant.discount_percent > 0 %}
-                            <span class="atc-off">{{ active_variant.discount_percent }}% OFF</span>
+            {% if active_variant %}
+                <div>
+                    <div class="atc-pack">{{ active_variant.label }}</div>
+                    <div class="atc-price-row">
+                        <span class="atc-price">&#8377;{{ active_variant.price }}</span>
+                        {% if active_variant.mrp and active_variant.mrp > active_variant.price %}
+                            <span class="atc-mrp-wrap">MRP <span class="atc-mrp">&#8377;{{ active_variant.mrp }}</span></span>
+                            {% if active_variant.discount_percent > 0 %}
+                                <span class="atc-off">{{ active_variant.discount_percent }}% OFF</span>
+                            {% endif %}
                         {% endif %}
-                    {% endif %}
+                    </div>
+                    <div class="atc-tax">Inclusive of all taxes</div>
                 </div>
-                <div class="atc-tax">Inclusive of all taxes</div>
-            </div>
 
-            <div>
-                {% with vid_str=active_variant.id|stringformat:"s" %}
-                    {% if vid_str in cart %}
-                        <div class="atc-stepper">
-                            <a href="{% url 'update_cart' active_variant.id 'remove' %}">&minus;</a>
-                            {% for k, q in cart.items %}
-                                {% if k == vid_str %}<span>{{ q }}</span>{% endif %}
-                            {% endfor %}
-                            <a href="{% url 'update_cart' active_variant.id 'add' %}">+</a>
-                        </div>
-                    {% else %}
-                        <a href="{% url 'update_cart' active_variant.id 'add' %}" class="atc-btn">Add to cart</a>
-                    {% endif %}
-                {% endwith %}
-            </div>
+                <div>
+                    {% with vid_str=active_variant.id|stringformat:"s" %}
+                        {% if vid_str in cart %}
+                            <div class="atc-stepper">
+                                <a href="{% url 'update_cart' active_variant.id 'remove' %}">&minus;</a>
+                                {% for k, q in cart.items %}
+                                    {% if k == vid_str %}<span>{{ q }}</span>{% endif %}
+                                {% endfor %}
+                                <a href="{% url 'update_cart' active_variant.id 'add' %}">+</a>
+                            </div>
+                        {% else %}
+                            <a href="{% url 'update_cart' active_variant.id 'add' %}" class="atc-btn">Add to cart</a>
+                        {% endif %}
+                    {% endwith %}
+                </div>
+            {% else %}
+                <div class="atc-empty-msg">Please select a pack size above to add to cart</div>
+            {% endif %}
         </div>
     </div>
 {% endif %}

@@ -12,32 +12,49 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
-from django.db.models import Q
+from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 
-from .models import Category, CustomerProfile, Order, OrderItem, Product, ProductVariant
+from .models import (
+    Category,
+    CustomerProfile,
+    Order,
+    OrderItem,
+    Product,
+    ProductImage,
+    ProductVariant,
+)
 
 FREE_DELIVERY_THRESHOLD = 99
 DEFAULT_DELIVERY_FEE = 15
 
 
-def _delete_file_if_unused(file_name, storage, exclude_product_id=None):
+def _delete_file_if_unused(file_name, storage=None, exclude_product_id=None, exclude_gallery_id=None):
     if not file_name:
         return
 
-    qs = Product.objects.filter(image=file_name)
+    prod_qs = Product.objects.filter(image=file_name)
     if exclude_product_id is not None:
-        qs = qs.exclude(id=exclude_product_id)
+        prod_qs = prod_qs.exclude(id=exclude_product_id)
 
-    if qs.exists():
+    gal_qs = ProductImage.objects.filter(image=file_name)
+    if exclude_gallery_id is not None:
+        gal_qs = gal_qs.exclude(id=exclude_gallery_id)
+
+    if prod_qs.exists() or gal_qs.exists():
         return
 
+    active_storage = storage or Product._meta.get_field('image').storage
     try:
-        if storage and storage.exists(file_name):
-            storage.delete(file_name)
+        if active_storage and active_storage.exists(file_name):
+            active_storage.delete(file_name)
+            return
     except Exception:
+        pass
+
+    if getattr(settings, 'MEDIA_ROOT', None):
         full_path = os.path.join(settings.MEDIA_ROOT, file_name)
         if os.path.isfile(full_path):
             try:
@@ -117,6 +134,16 @@ def store_home(request, category_slug=None):
     cart = request.session.get('cart', {})
     _, total_items, total_amount, total_savings = _get_cart_summary(cart)
 
+    customer_first_name = ''
+    if request.user.is_authenticated:
+        profile = CustomerProfile.objects.filter(user=request.user).first()
+        full_name = (
+            profile.full_name
+            if profile and profile.full_name
+            else (request.user.first_name or request.user.username)
+        ).strip()
+        customer_first_name = full_name.split()[0] if full_name else request.user.username
+
     context = {
         'categories': categories,
         'selected_category': selected_category,
@@ -126,6 +153,7 @@ def store_home(request, category_slug=None):
         'total_items': total_items,
         'total_amount': total_amount,
         'total_savings': total_savings,
+        'customer_first_name': customer_first_name,
     }
     return render(request, 'store/home.html', context)
 
@@ -591,8 +619,10 @@ def product_manager_dashboard(request):
             label = (request.POST.get('label') or '').strip()
             price_raw = (request.POST.get('price') or '').strip()
             mrp_raw = (request.POST.get('mrp') or '').strip()
+            details = (request.POST.get('details') or '').strip()
             is_available = request.POST.get('is_available') == 'on'
             image = request.FILES.get('image')
+            gallery_files = request.FILES.getlist('gallery_images')
 
             if not (cat_id and name and label and price_raw.isdigit()):
                 messages.error(request, "Category, Product Name, Pack Label aur valid Price bharna zaroori hai.")
@@ -603,6 +633,7 @@ def product_manager_dashboard(request):
                 category=category,
                 name=name,
                 image=image,
+                details=details,
                 is_available=is_available,
             )
             ProductVariant.objects.create(
@@ -611,6 +642,9 @@ def product_manager_dashboard(request):
                 price=int(price_raw),
                 mrp=int(mrp_raw) if mrp_raw.isdigit() else None,
             )
+            for idx, gf in enumerate(gallery_files):
+                ProductImage.objects.create(product=product, image=gf, sort_order=idx)
+
             messages.success(request, f"'{product.name}' ({label}) add ho gaya.")
             return redirect('product_manager_dashboard')
 
@@ -632,6 +666,37 @@ def product_manager_dashboard(request):
                 _delete_file_if_unused(old_name, old_storage, exclude_product_id=prod.id)
 
             messages.success(request, f"'{prod.name}' ki image update ho gayi aur purani file hata di gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'update_product_details':
+            prod = get_object_or_404(Product, id=request.POST.get('product_id'))
+            prod.details = (request.POST.get('details') or '').strip()
+            prod.save(update_fields=['details'])
+            messages.success(request, f"'{prod.name}' ki details update ho gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'add_gallery_images':
+            prod = get_object_or_404(Product, id=request.POST.get('product_id'))
+            files = request.FILES.getlist('gallery_images')
+            if not files:
+                messages.error(request, "Kripya kam se kam ek gallery photo select karein.")
+                return redirect('product_manager_dashboard')
+
+            existing_count = prod.gallery_images.count()
+            for idx, f in enumerate(files):
+                ProductImage.objects.create(product=prod, image=f, sort_order=existing_count + idx)
+
+            messages.success(request, f"'{prod.name}' ki gallery mein {len(files)} photo add ho gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'delete_gallery_image':
+            g_img = get_object_or_404(ProductImage, id=request.POST.get('gallery_id'))
+            old_name = g_img.image.name if g_img.image else ''
+            old_storage = g_img.image.storage if g_img.image else None
+            g_img_id = g_img.id
+            g_img.delete()
+            _delete_file_if_unused(old_name, old_storage, exclude_gallery_id=g_img_id)
+            messages.success(request, "Gallery photo hata di gayi.")
             return redirect('product_manager_dashboard')
 
         elif action == 'toggle_stock':
@@ -679,7 +744,12 @@ def product_manager_dashboard(request):
             return redirect('product_manager_dashboard')
 
     categories = Category.objects.all()
-    products = Product.objects.select_related('category').prefetch_related('variants').order_by('category__sort_order', 'name')
+    products = (
+        Product.objects.select_related('category')
+        .prefetch_related('variants', 'gallery_images')
+        .annotate(variant_count=Count('variants', distinct=True))
+        .order_by('category__sort_order', 'name')
+    )
 
     selected_cat = request.GET.get('category', '').strip()
     stock_filter = request.GET.get('stock', '').strip()
@@ -691,14 +761,26 @@ def product_manager_dashboard(request):
         products = products.filter(is_available=True)
     elif stock_filter == 'out':
         products = products.filter(is_available=False)
+    elif stock_filter == 'no_variant':
+        products = products.filter(variant_count=0)
     if q:
         products = products.filter(Q(name__icontains=q) | Q(variants__label__icontains=q)).distinct()
 
-    all_products = Product.objects.all()
+    all_products = Product.objects.select_related('category').annotate(
+        variant_count=Count('variants', distinct=True)
+    )
+    out_of_stock_products = list(
+        all_products.filter(is_available=False).order_by('category__sort_order', 'name')
+    )
+    no_variant_products = list(
+        all_products.filter(variant_count=0).order_by('category__sort_order', 'name')
+    )
+
     stats = {
         'total_products': all_products.count(),
         'in_stock': all_products.filter(is_available=True).count(),
-        'out_of_stock': all_products.filter(is_available=False).count(),
+        'out_of_stock': len(out_of_stock_products),
+        'no_variant': len(no_variant_products),
         'total_variants': ProductVariant.objects.count(),
     }
     upload_report = request.session.pop('excel_upload_report', None)
@@ -707,6 +789,8 @@ def product_manager_dashboard(request):
         'categories': categories,
         'products': products,
         'stats': stats,
+        'out_of_stock_products': out_of_stock_products,
+        'no_variant_products': no_variant_products,
         'selected_cat': selected_cat,
         'stock_filter': stock_filter,
         'search_query': q,
@@ -880,9 +964,9 @@ def helpline_view(request):
     _, total_items, total_amount, _ = _get_cart_summary(cart)
 
     support_info = {
-        'phone_display': '+91 98765 43210',
-        'phone_tel': '919876543210',
-        'whatsapp_number': '919876543210',
+        'phone_display': '+91 95367 93338',
+        'phone_tel': '919536793338',
+        'whatsapp_number': '919536793338',
         'email': 'support@quickmart.local',
         'timings': 'Daily, 7:00 AM – 10:00 PM',
         'service_area': 'Local Delivery Zone',
@@ -894,22 +978,31 @@ def helpline_view(request):
     })
 
 
-
 def product_detail(request, product_id):
     product = get_object_or_404(
-        Product.objects.select_related('category').prefetch_related('variants'),
+        Product.objects.select_related('category').prefetch_related('variants', 'gallery_images'),
         id=product_id,
         is_available=True,
     )
     variant_list = list(product.variants.all())
+    has_pack_param = 'pack' in request.GET
     selected_pack_id = request.GET.get('pack', '').strip()
 
-    active_variant = variant_list[0] if variant_list else None
-    if selected_pack_id and variant_list:
-        for v in variant_list:
-            if str(v.id) == selected_pack_id:
-                active_variant = v
-                break
+    if selected_pack_id.lower() == 'none':
+        active_variant = None
+    elif selected_pack_id and variant_list:
+        active_variant = next((v for v in variant_list if str(v.id) == selected_pack_id), None)
+        if active_variant is None and not has_pack_param:
+            active_variant = variant_list[0]
+    else:
+        active_variant = variant_list[0] if (variant_list and not has_pack_param) else None
+
+    gallery_urls = []
+    if product.image:
+        gallery_urls.append(product.image.url)
+    for g in product.gallery_images.all():
+        if g.image:
+            gallery_urls.append(g.image.url)
 
     similar_products = list(
         Product.objects.filter(is_available=True, category=product.category)
@@ -924,9 +1017,84 @@ def product_detail(request, product_id):
         'product': product,
         'variants': variant_list,
         'active_variant': active_variant,
+        'gallery_urls': gallery_urls,
         'similar_products': similar_products,
         'cart': cart,
         'total_items': total_items,
         'total_amount': total_amount,
         'total_savings': total_savings,
     })
+
+
+@login_required(login_url='login')
+def reorder_view(request, order_id):
+    if request.method != 'POST':
+        return redirect('my_orders')
+
+    order = get_object_or_404(
+        Order.objects.prefetch_related('items__variant__product'),
+        id=order_id,
+        user=request.user,
+    )
+
+    cart = request.session.get('cart', {})
+    added_count = 0
+    skipped_items = []
+
+    for row in order.items.all():
+        variant = row.variant
+        if variant and variant.product.is_available:
+            vid = str(variant.id)
+            cart[vid] = cart.get(vid, 0) + row.qty
+            added_count += 1
+        else:
+            skipped_items.append(row.product_name)
+
+    request.session['cart'] = cart
+
+    if added_count > 0:
+        msg = f"Order #{order.id} ke {added_count} item(s) cart mein add ho gaye."
+        if skipped_items:
+            msg += f" ({', '.join(skipped_items)} abhi available nahi hai.)"
+        messages.success(request, msg)
+        return redirect('cart_detail')
+
+    messages.error(request, f"Order #{order.id} ke items abhi available nahi hain.")
+    return redirect('my_orders')
+
+
+@login_required(login_url='login')
+def profile_view(request):
+    profile, _ = CustomerProfile.objects.get_or_create(
+        user=request.user,
+        defaults={
+            'full_name': request.user.get_full_name() or request.user.first_name or request.user.username,
+            'mobile_no': request.user.username,
+        },
+    )
+
+    if request.method == 'POST':
+        full_name = (request.POST.get('full_name') or '').strip()
+        email = (request.POST.get('email') or '').strip().lower()
+        address = (request.POST.get('address') or '').strip()
+
+        if not full_name:
+            messages.error(request, 'Naam khaali nahi chhod sakte. Kripya apna naam darj karein.')
+            return render(request, 'store/profile.html', {'profile': profile})
+
+        if email and User.objects.filter(email__iexact=email).exclude(id=request.user.id).exists():
+            messages.error(request, 'Yeh Gmail ID pehle se kisi aur account se judi hai.')
+            return render(request, 'store/profile.html', {'profile': profile})
+
+        profile.full_name = full_name
+        profile.address = address
+        profile.save(update_fields=['full_name', 'address'])
+
+        request.user.first_name = full_name.split()[0]
+        request.user.email = email
+        request.user.save(update_fields=['first_name', 'email'])
+
+        messages.success(request, 'Aapki profile aur naam update ho gaya hai!')
+        return redirect('customer_profile')
+
+    return render(request, 'store/profile.html', {'profile': profile})

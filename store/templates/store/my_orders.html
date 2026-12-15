@@ -19,6 +19,7 @@
             border-radius: 12px;
             padding: 16px;
             margin-bottom: 16px;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.03);
         }
         .order-head {
             display: flex;
@@ -32,7 +33,7 @@
         }
         .order-id { font-weight: bold; font-size: 15px; }
         .order-date { font-size: 12px; color: #6b7280; margin-top: 3px; }
-        .head-right { display: flex; align-items: center; gap: 10px; }
+        .head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .status-badge {
             font-size: 12px;
             font-weight: bold;
@@ -54,6 +55,17 @@
             margin-bottom: 12px;
             line-height: 1.5;
         }
+        .reorder-btn {
+            background: #0c831f;
+            color: #ffffff;
+            border: 1px solid #0c831f;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .reorder-btn:hover { background: #096818; }
         .cancel-btn {
             background: #ffffff;
             color: #dc2626;
@@ -137,6 +149,10 @@
                     </div>
                     <div class="head-right">
                         <span class="status-badge status-{{ order.status|slugify }}">{{ order.status }}</span>
+                        <form method="post" action="{% url 'reorder_order' order.id %}">
+                            {% csrf_token %}
+                            <button type="submit" class="reorder-btn">&#8635; Reorder</button>
+                        </form>
                         {% if order.status == 'Pending' %}
                             <form method="post" action="{% url 'cancel_order' order.id %}" onsubmit="return confirm('Kya aap Order #{{ order.id }} cancel karna chahte hain?');">
                                 {% csrf_token %}

@@ -21,6 +21,11 @@
             padding: 6px 12px; border-radius: 8px;
         }
         .nav-links a.nav-pill:hover { background: #0c831f; color: #fff; }
+        .nav-links a.nav-pill-blue {
+            background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd;
+            padding: 6px 12px; border-radius: 8px;
+        }
+        .nav-links a.nav-pill-blue:hover { background: #1d4ed8; color: #fff; }
 
         .msg-ok { background: #e8f8ec; color: #0c831f; border: 1px solid #86efac; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
         .msg-err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
@@ -69,7 +74,15 @@
         .st-Cancelled { background: #fee2e2; color: #991b1b; }
 
         .detail-title { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px solid #e5e7eb; }
-        .meta-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.5; }
+        .meta-box { background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.55; }
+        .cancel-note {
+            background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+            border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: bold; margin-bottom: 12px;
+        }
+        .delivered-note {
+            background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534;
+            border-radius: 8px; padding: 8px 10px; font-size: 12px; font-weight: bold; margin-bottom: 12px;
+        }
         .item-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px dashed #e5e7eb; font-size: 13px; }
         .item-row:last-child { border-bottom: none; }
         .f-group { margin-bottom: 10px; }
@@ -91,6 +104,7 @@
         <div class="brand">QuickMart &mdash; Orders Dashboard</div>
         <div class="nav-links">
             <a href="{% url 'product_manager_dashboard' %}" class="nav-pill">Manage Products</a>
+            <a href="{% url 'delivery_portal' %}" class="nav-pill-blue">Delivery Portal</a>
             <a href="{% url 'store_home' %}">Store Home</a>
             <a href="{% url 'my_orders' %}">My Orders</a>
             <a href="/admin/">Django Admin</a>
@@ -184,6 +198,12 @@
                         {{ selected_order.status }}
                     </span>
                 </div>
+
+                {% if selected_order.status == 'Cancelled' %}
+                    <div class="cancel-note">Yeh order Cancelled hai. Re-open karne se pehle customer se confirm zaroor karein.</div>
+                {% elif selected_order.delivered_at %}
+                    <div class="delivered-note">Delivered at: {{ selected_order.delivered_at|date:"d M Y, h:i A" }}</div>
+                {% endif %}
 
                 <div class="meta-box">
                     <div><strong>Customer:</strong> {{ selected_order.full_name }}</div>

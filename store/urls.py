@@ -24,4 +24,6 @@ urlpatterns = [
     path('dashboard/products/upload-rates/', views.upload_rate_excel, name='upload_rate_excel'),
     path('helpline/', views.helpline_view, name='helpline'),
     path('product/<int:product_id>/', views.product_detail, name='product_detail'),
+    path('reorder/<int:order_id>/', views.reorder_view, name='reorder_order'),
+    path('profile/', views.profile_view, name='customer_profile'),
 ]

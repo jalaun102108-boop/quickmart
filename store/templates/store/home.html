@@ -24,17 +24,141 @@
             transition: background-color 0.45s ease;
         }
 
-        /* Dark Top Tagline Strip */
+        /* Dark Top Tagline Strip with Amazon-Style Account Box */
         .qm-top-strip {
+            position: relative;
+            z-index: 60;
             background: var(--qm-strip-bg);
             color: #fde047;
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 900;
-            text-align: center;
-            padding: 6px 12px;
-            letter-spacing: 0.6px;
+            padding: 5px 12px;
+            letter-spacing: 0.4px;
             text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
             transition: background-color 0.45s ease;
+        }
+        .qm-top-strip-inner {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .qm-strip-spacer {
+            flex: 1;
+            min-width: 12px;
+        }
+        .qm-strip-center {
+            text-align: center;
+            white-space: nowrap;
+        }
+        .qm-strip-right {
+            flex: 1;
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            min-width: 0;
+            position: relative;
+        }
+
+        .qm-account-wrap {
+            position: relative;
+            display: inline-block;
+        }
+        .qm-account-box {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            background: #ffffff;
+            color: #0f172a;
+            border: 1.5px solid #facc15;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 11px;
+            line-height: 1.15;
+            cursor: pointer;
+            text-shadow: none;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+            white-space: nowrap;
+            transition: background-color 0.15s ease, transform 0.15s ease;
+        }
+        .qm-account-box:hover {
+            background: #fefce8;
+        }
+        .qm-acc-greeting {
+            font-weight: 600;
+            color: #475569;
+            font-size: 10px;
+        }
+        .qm-acc-name {
+            font-weight: 900;
+            color: #0f172a;
+            font-size: 11.5px;
+        }
+        .qm-acc-caret {
+            display: inline-flex;
+            align-items: center;
+            color: #0f172a;
+            margin-left: 1px;
+            transition: transform 0.18s ease;
+        }
+        .qm-account-wrap.open .qm-acc-caret {
+            transform: rotate(180deg);
+        }
+
+        .qm-account-menu {
+            display: none;
+            position: absolute;
+            top: calc(100% + 5px);
+            right: 0;
+            min-width: 172px;
+            background: #ffffff;
+            color: #111827;
+            border: 1px solid #d1d5db;
+            border-radius: 10px;
+            padding: 6px;
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
+            text-shadow: none;
+            z-index: 80;
+        }
+        .qm-account-wrap.open .qm-account-menu {
+            display: block;
+        }
+        .qm-menu-header {
+            padding: 5px 8px 6px;
+            font-size: 11px;
+            font-weight: 800;
+            color: #0c831f;
+            border-bottom: 1px solid #f1f5f9;
+            margin-bottom: 4px;
+        }
+        .qm-menu-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            text-decoration: none;
+            color: #1f2937;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 7px 9px;
+            border-radius: 7px;
+            transition: background-color 0.15s ease, color 0.15s ease;
+        }
+        .qm-menu-item:hover {
+            background: #f0fdf4;
+            color: #0c831f;
+        }
+        .qm-menu-item.danger {
+            color: #b91c1c;
+            border-top: 1px solid #f1f5f9;
+            margin-top: 3px;
+            padding-top: 8px;
+            border-radius: 0 0 7px 7px;
+        }
+        .qm-menu-item.danger:hover {
+            background: #fef2f2;
+            color: #991b1b;
         }
 
         /* Dark-Toned Sticky Header */
@@ -305,9 +429,9 @@
             color: var(--qm-accent);
         }
 
-        /* Price & ADD Control */
+        /* Price & ADD / Pill Stepper Control */
         .p-foot {
-            display: flex; justify-content: space-between; align-items: center; gap: 4px;
+            display: flex; justify-content: space-between; align-items: center; gap: 6px;
             margin-top: auto;
         }
         .price-col { line-height: 1.15; }
@@ -318,24 +442,48 @@
             display: inline-block; text-decoration: none;
             background: #ffffff;
             color: var(--qm-accent);
-            border: 1px solid var(--qm-accent);
-            border-radius: 7px;
+            border: 1.5px solid var(--qm-accent);
+            border-radius: 999px;
             padding: 5px 13px; font-size: 12px; font-weight: 800;
             transition: background-color 0.2s ease, color 0.2s ease;
         }
         .add-btn:hover { background: var(--qm-accent); color: #fff; }
 
         .qty-stepper {
-            display: inline-flex; align-items: center;
-            background: var(--qm-accent); color: #fff;
-            border-radius: 7px; overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 6px;
+            background: #ffffff;
+            color: #111827;
+            border: 2.5px solid #facc15;
+            border-radius: 999px;
+            padding: 2px 8px;
+            min-width: 78px;
+            box-shadow: 0 2px 6px rgba(250, 204, 21, 0.22);
         }
         .qty-stepper a {
-            color: #fff; text-decoration: none; font-weight: 800; font-size: 14px;
-            padding: 4px 8px; line-height: 1.1;
+            color: #111827;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 18px;
+            height: 20px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 15px;
+            line-height: 1;
+            transition: background-color 0.15s ease;
+        }
+        .qty-stepper a:hover {
+            background: #fef9c3;
         }
         .qty-stepper span {
-            font-size: 12px; font-weight: 800; padding: 0 4px;
+            font-size: 12.5px;
+            font-weight: 900;
+            color: #111827;
+            padding: 0 2px;
         }
 
         /* Sticky Floating Bottom Cart Bar */
@@ -368,7 +516,50 @@
 <body>
 
 <div class="qm-top-strip">
-    &#10024; इससे सस्ता कहीं नहीं &#10024;
+    <div class="qm-top-strip-inner">
+        <span class="qm-strip-spacer" aria-hidden="true"></span>
+        <span class="qm-strip-center">&#10024; इससे सस्ता कहीं नहीं &#10024;</span>
+        <div class="qm-strip-right">
+            {% if request.user.is_authenticated %}
+                <div class="qm-account-wrap" id="qmAccountWrap">
+                    <button type="button" class="qm-account-box" id="qmAccountBtn" aria-expanded="false" aria-controls="qmAccountMenu">
+                        <span class="qm-acc-greeting">Hii</span>
+                        <span class="qm-acc-name">{{ customer_first_name|title }}</span>
+                        <span class="qm-acc-caret" aria-hidden="true">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor">
+                                <path d="M7 10l5 5 5-5z"></path>
+                            </svg>
+                        </span>
+                    </button>
+
+                    <div class="qm-account-menu" id="qmAccountMenu" role="menu">
+                        <div class="qm-menu-header">Account &bull; {{ customer_first_name|title }}</div>
+                        <a href="{% url 'customer_profile' %}" class="qm-menu-item" role="menuitem">
+                            <span>My Profile</span>
+                            <span>&#8250;</span>
+                        </a>
+                        <a href="{% url 'my_orders' %}" class="qm-menu-item" role="menuitem">
+                            <span>My Orders</span>
+                            <span>&#8250;</span>
+                        </a>
+                        <a href="{% url 'helpline' %}" class="qm-menu-item" role="menuitem">
+                            <span>Helpline</span>
+                            <span>&#8250;</span>
+                        </a>
+                        {% if request.user.is_staff %}
+                            <a href="{% url 'orders_dashboard' %}" class="qm-menu-item" role="menuitem">
+                                <span>Orders Dashboard</span>
+                                <span>&#8250;</span>
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'logout' %}" class="qm-menu-item danger" role="menuitem">
+                            <span>Logout</span>
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
 </div>
 
 <header class="qm-header">
@@ -382,19 +573,13 @@
                 </div>
             </a>
 
-            <div class="header-actions">
-                {% if request.user.is_authenticated %}
-                    {% if request.user.is_staff %}
-                        <a href="{% url 'orders_dashboard' %}" class="hdr-btn">Dashboard</a>
-                    {% endif %}
-                    <a href="{% url 'my_orders' %}" class="hdr-btn">Orders</a>
-                    <a href="{% url 'logout' %}" class="hdr-btn">Logout</a>
-                {% else %}
+            {% if not request.user.is_authenticated %}
+                <div class="header-actions">
                     <a href="{% url 'login' %}" class="hdr-btn">Login</a>
                     <a href="{% url 'signup' %}" class="hdr-btn">Sign Up</a>
-                {% endif %}
-                <a href="{% url 'helpline' %}" class="hdr-btn hdr-btn-highlight">Helpline</a>
-            </div>
+                    <a href="{% url 'helpline' %}" class="hdr-btn hdr-btn-highlight">Helpline</a>
+                </div>
+            {% endif %}
         </div>
 
         <form method="get" action="" class="search-bar">
@@ -496,13 +681,28 @@
                                 <div>
                                     {% with vid_str=v.id|stringformat:"s" %}
                                         {% if vid_str in cart %}
-                                            <div class="qty-stepper">
-                                                <a href="{% url 'update_cart' v.id 'remove' %}">&minus;</a>
-                                                {% for k, q in cart.items %}
-                                                    {% if k == vid_str %}<span>{{ q }}</span>{% endif %}
-                                                {% endfor %}
-                                                <a href="{% url 'update_cart' v.id 'add' %}">+</a>
-                                            </div>
+                                            {% for k, q in cart.items %}
+                                                {% if k == vid_str %}
+                                                    <div class="qty-stepper">
+                                                        <a href="{% url 'update_cart' v.id 'remove' %}"
+                                                           title="{% if q <= 1 %}Remove item{% else %}Decrease quantity{% endif %}">
+                                                            {% if q <= 1 %}
+                                                                <svg width="13" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                                    <polyline points="3 6 5 6 21 6"></polyline>
+                                                                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                                                                    <path d="M10 11v6"></path>
+                                                                    <path d="M14 11v6"></path>
+                                                                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                                                                </svg>
+                                                            {% else %}
+                                                                &minus;
+                                                            {% endif %}
+                                                        </a>
+                                                        <span>{{ q }}</span>
+                                                        <a href="{% url 'update_cart' v.id 'add' %}" title="Increase quantity">+</a>
+                                                    </div>
+                                                {% endif %}
+                                            {% endfor %}
                                         {% else %}
                                             <a href="{% url 'update_cart' v.id 'add' %}" class="add-btn">ADD</a>
                                         {% endif %}
@@ -536,6 +736,30 @@
 
 <script>
 (function () {
+    const accWrap = document.getElementById('qmAccountWrap');
+    const accBtn = document.getElementById('qmAccountBtn');
+    if (accWrap && accBtn) {
+        accBtn.addEventListener('click', function (e) {
+            e.stopPropagation();
+            const isOpen = accWrap.classList.toggle('open');
+            accBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        document.addEventListener('click', function (e) {
+            if (!accWrap.contains(e.target)) {
+                accWrap.classList.remove('open');
+                accBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') {
+                accWrap.classList.remove('open');
+                accBtn.setAttribute('aria-expanded', 'false');
+            }
+        });
+    }
+
     function rgbToHsl(r, g, b) {
         r /= 255; g /= 255; b /= 255;
         const max = Math.max(r, g, b), min = Math.min(r, g, b);

@@ -1,5 +1,7 @@
 from django.contrib.auth.models import User
 from django.db import models
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 
@@ -25,6 +27,10 @@ class Product(models.Model):
     )
     name = models.CharField(max_length=150)
     image = models.ImageField(upload_to='products/', blank=True, null=True)
+    details = models.TextField(
+        blank=True,
+        help_text="Product ki quality, freshness, storage ya pack details likhein."
+    )
     is_available = models.BooleanField(default=True)
 
     def default_variant(self):
@@ -32,6 +38,22 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='gallery_images'
+    )
+    image = models.ImageField(upload_to='products/gallery/')
+    sort_order = models.PositiveIntegerField(default=0, db_index=True)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+
+    def __str__(self):
+        return f"{self.product.name} - Gallery #{self.id}"
 
 
 class ProductVariant(models.Model):
@@ -133,3 +155,25 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return f"{self.product_name} ({self.variant_label}) x {self.qty}"
+
+
+@receiver(post_delete, sender=Product)
+def cleanup_product_image_on_delete(sender, instance, **kwargs):
+    if instance.image and instance.image.name:
+        file_name = instance.image.name
+        if (
+            not Product.objects.filter(image=file_name).exists()
+            and not ProductImage.objects.filter(image=file_name).exists()
+        ):
+            instance.image.delete(save=False)
+
+
+@receiver(post_delete, sender=ProductImage)
+def cleanup_gallery_image_on_delete(sender, instance, **kwargs):
+    if instance.image and instance.image.name:
+        file_name = instance.image.name
+        if (
+            not Product.objects.filter(image=file_name).exists()
+            and not ProductImage.objects.filter(image=file_name).exists()
+        ):
+            instance.image.delete(save=False)

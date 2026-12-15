@@ -1,10 +1,23 @@
 from django.contrib import admin, messages
 from django.utils import timezone
-from .models import Category, CustomerProfile, Order, OrderItem, Product, ProductVariant
+from .models import (
+    Category,
+    CustomerProfile,
+    Order,
+    OrderItem,
+    Product,
+    ProductImage,
+    ProductVariant,
+)
 
 
 class ProductVariantInline(admin.TabularInline):
     model = ProductVariant
+    extra = 2
+
+
+class ProductImageInline(admin.TabularInline):
+    model = ProductImage
     extra = 2
 
 
@@ -26,7 +39,9 @@ class CategoryAdmin(admin.ModelAdmin):
 class ProductAdmin(admin.ModelAdmin):
     list_display = ('name', 'category', 'is_available')
     list_filter = ('category', 'is_available')
-    inlines = [ProductVariantInline]
+    search_fields = ('name',)
+    fields = ('category', 'name', 'image', 'details', 'is_available')
+    inlines = [ProductVariantInline, ProductImageInline]
 
 
 @admin.register(CustomerProfile)
