@@ -32,6 +32,8 @@
         .btn-amber { background: #fef3c7; color: #92400e; border-color: #fcd34d; }
         .btn-amber:hover { background: #fde68a; }
         .btn-red { background: #fee2e2; color: #b91c1c; border-color: #fca5a5; }
+        .btn-purple { background: #ede9fe; color: #5b21b6; border-color: #c4b5fd; }
+        .btn-purple:hover { background: #ddd6fe; }
 
         .wrap { max-width: 1180px; margin: 14px auto; padding: 0 12px; }
 
@@ -120,6 +122,107 @@
         }
         .snap-pill-var:hover { background: #fde68a; }
 
+        /* Banner & Promo Strip Manager Card */
+        .card-banner {
+            background: #f5f3ff;
+            border: 1.5px solid #c4b5fd;
+            border-left: 6px solid #6d28d9;
+            margin-bottom: 16px;
+        }
+        .card-banner .panel-tag { background: #6d28d9; color: #ffffff; }
+        .card-banner h3 { color: #4c1d95; }
+
+        .banner-top-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        @media (min-width: 860px) {
+            .banner-top-grid { grid-template-columns: 0.95fr 1.45fr; }
+        }
+        .banner-sub-box {
+            background: #ffffff;
+            border: 1px solid #ddd6fe;
+            border-radius: 10px;
+            padding: 11px 12px;
+        }
+        .banner-sub-title {
+            font-size: 12px;
+            font-weight: 800;
+            color: #5b21b6;
+            margin-bottom: 8px;
+        }
+        .banner-cards-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        @media (min-width: 780px) {
+            .banner-cards-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .banner-item-card {
+            background: #ffffff;
+            border: 1.5px solid #ddd6fe;
+            border-radius: 10px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .banner-item-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+        .banner-item-info {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            min-width: 0;
+        }
+        .banner-thumb {
+            width: 68px;
+            height: 44px;
+            border-radius: 8px;
+            background: #ede9fe;
+            border: 1px solid #c4b5fd;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 10px;
+            font-weight: 700;
+            color: #6d28d9;
+        }
+        .banner-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        .banner-item-title {
+            font-size: 13px;
+            font-weight: 800;
+            color: #1e1b4b;
+        }
+        .banner-item-sub {
+            font-size: 11.5px;
+            color: #4b5563;
+            margin-top: 2px;
+        }
+        .banner-actions-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 7px;
+            border-top: 1px dashed #e9d5ff;
+        }
+
         /* Dual Action Panels: Clearly Distinct Colors */
         .panels-grid {
             display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px;
@@ -167,6 +270,9 @@
         }
         .card-excel .form-row input:focus, .card-excel .form-row select:focus {
             border-color: #1d4ed8;
+        }
+        .card-banner .form-row input:focus {
+            border-color: #6d28d9;
         }
         .file-field-label {
             font-size: 11px; font-weight: 700; color: #374151; display: block; margin-bottom: 3px;
@@ -387,6 +493,124 @@
         </div>
     {% endif %}
 
+    <!-- Home Banner Strip & Promo Slides Manager -->
+    <div class="card card-banner">
+        <span class="panel-tag">Home Banner Strip &amp; Slides</span>
+        <h3>Auto-Sliding Banner Strip (Local Landmarks &amp; Store Features)</h3>
+        <p class="hint">
+            Yahan se aap home page ki auto-sliding banner strip ko jab chahein <strong>ON/OFF</strong> kar sakte hain, kitne second baad slide badle woh set kar sakte hain, aur naye banner/landmark photos upload kar sakte hain. Agar image par pehle se text likha hai toh Title/Subtitle khaali chhod dein.
+        </p>
+
+        <div class="banner-top-grid">
+            <!-- Banner Strip Global Switch + Seconds Setting -->
+            <div class="banner-sub-box">
+                <div class="banner-sub-title">Banner Strip Visibility &amp; Slide Timer</div>
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="update_banner_settings">
+                    <div class="form-row" style="align-items:center;">
+                        <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                            <input type="checkbox" name="show_promo_strip" {% if store_setting.show_promo_strip %}checked{% endif %} style="min-width:auto;">
+                            Home Page par Banner Strip Chalayein
+                        </label>
+                    </div>
+                    <div class="form-row" style="align-items:flex-end; margin-bottom:0;">
+                        <div style="flex:1;">
+                            <span class="file-field-label">Slide Interval (Seconds, 1–60)</span>
+                            <input type="number" name="banner_interval_seconds" value="{{ store_setting.banner_interval_seconds }}" min="1" max="60" required style="width:100%;">
+                        </div>
+                        <button type="submit" class="btn btn-purple">Save Banner Settings</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Add New Banner Slide -->
+            <div class="banner-sub-box">
+                <div class="banner-sub-title">+ Add New Banner / Landmark / Feature</div>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_banner">
+                    <div class="form-row">
+                        <input type="text" name="title" placeholder="Title (optional if text is on image)">
+                        <input type="text" name="subtitle" placeholder="Short subtitle (optional)">
+                    </div>
+                    <div class="form-row">
+                        <input type="text" name="link_url" placeholder="Link URL (optional, e.g. /category/fresh-vegetables/)">
+                        <input type="number" name="sort_order" placeholder="Order (0, 1, 2...)" min="0" style="max-width:120px;">
+                    </div>
+                    <div class="form-row" style="align-items:center; justify-content:space-between; margin-bottom:0;">
+                        <input type="file" name="image" accept="image/*" style="flex:1; min-width:150px;">
+                        <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
+                            <input type="checkbox" name="is_active" checked style="min-width:auto;"> Active
+                        </label>
+                        <button type="submit" class="btn btn-green">+ Add Banner</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {% if promo_banners %}
+            <div class="banner-cards-grid">
+                {% for b in promo_banners %}
+                    <div class="banner-item-card">
+                        <div class="banner-item-head">
+                            <div class="banner-item-info">
+                                <div class="banner-thumb">
+                                    {% if b.image %}
+                                        <img src="{{ b.image.url }}" alt="{{ b.title|default:'Banner' }}">
+                                    {% else %}
+                                        Feature
+                                    {% endif %}
+                                </div>
+                                <div>
+                                    <div class="banner-item-title">{{ b.title|default:"Image-only Banner" }}</div>
+                                    {% if b.subtitle %}
+                                        <div class="banner-item-sub">{{ b.subtitle }}</div>
+                                    {% endif %}
+                                    {% if b.link_url %}
+                                        <div class="banner-item-sub" style="color:#6d28d9;">Link: {{ b.link_url }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <form method="post">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="toggle_banner">
+                                <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                {% if b.is_active %}
+                                    <button type="submit" class="btn btn-green">Active</button>
+                                {% else %}
+                                    <button type="submit" class="btn btn-amber">Hidden</button>
+                                {% endif %}
+                            </form>
+                        </div>
+
+                        <div class="banner-actions-row">
+                            <form method="post" enctype="multipart/form-data" class="img-update-form" style="flex:1;">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="update_banner_image">
+                                <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                <input type="file" name="image" accept="image/*" required>
+                                <button type="submit" class="btn btn-blue">Change Photo</button>
+                            </form>
+
+                            <form method="post" onsubmit="return confirm('Kya aap is banner ko delete karna chahte hain?');">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="delete_banner">
+                                <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                <button type="submit" class="btn btn-red">Delete</button>
+                            </form>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div style="font-size:12px; color:#5b21b6; font-weight:700;">
+                Abhi koi banner add nahi hai — upar form se apna pehla landmark ya store feature banner add karein.
+            </div>
+        {% endif %}
+    </div>
+
     <!-- Bulk Excel Rate Upload + Add Product -->
     <div class="panels-grid">
         <div class="card card-excel">
@@ -580,3 +804,35 @@
                             <input type="hidden" name="action" value="update_variant">
                             <input type="hidden" name="variant_id" value="{{ v.id }}">
                             <input type="text" name="label" value="{{ v.label }}" required>
+                            <input type="number" name="price" value="{{ v.price }}" min="0" required>
+                            <input type="number" name="mrp" value="{{ v.mrp|default_if_none:'' }}" placeholder="MRP" min="0">
+                            <button type="submit" class="btn btn-green">Save</button>
+                        </form>
+                    {% empty %}
+                        <div style="font-size:12px; color:#92400e; font-weight:700; margin-bottom:6px;">
+                            Abhi koi pack variant nahi hai — neeche kam se kam 1 pack jodein.
+                        </div>
+                    {% endfor %}
+
+                    <div class="add-pack-box">
+                        <div class="mini-label">+ Add Another Pack Size</div>
+                        <form method="post" class="variant-form" style="margin-bottom:0;">
+                            {% csrf_token %}
+                            <input type="hidden" name="action" value="add_variant">
+                            <input type="hidden" name="product_id" value="{{ prod.id }}">
+                            <input type="text" name="label" placeholder="e.g. 1Kg" required>
+                            <input type="number" name="price" placeholder="Price" min="0" required>
+                            <input type="number" name="mrp" placeholder="MRP" min="0">
+                            <button type="submit" class="btn btn-blue">Add</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        {% empty %}
+            <div class="card">Koi product nahi mila.</div>
+        {% endfor %}
+    </div>
+
+</div>
+</body>
+</html>

@@ -8,6 +8,8 @@ from .models import (
     Product,
     ProductImage,
     ProductVariant,
+    PromoBanner,
+    StoreSetting,
 )
 
 
@@ -106,3 +108,17 @@ class OrderAdmin(admin.ModelAdmin):
     @admin.action(description='Mark selected orders as Delivered')
     def mark_delivered(self, request, queryset):
         self._update_order_status(request, queryset, 'Delivered', 'Delivered')
+
+
+@admin.register(StoreSetting)
+class StoreSettingAdmin(admin.ModelAdmin):
+    list_display = ('id', 'show_promo_strip', 'banner_interval_seconds', 'updated_at')
+    list_editable = ('show_promo_strip', 'banner_interval_seconds')
+
+
+@admin.register(PromoBanner)
+class PromoBannerAdmin(admin.ModelAdmin):
+    list_display = ('title', 'subtitle', 'is_active', 'sort_order')
+    list_editable = ('is_active', 'sort_order')
+    list_filter = ('is_active',)
+    search_fields = ('title', 'subtitle')

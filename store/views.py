@@ -3,6 +3,7 @@ from io import BytesIO
 import os
 import random
 import time
+from zoneinfo import ZoneInfo
 
 import openpyxl
 from django.conf import settings
@@ -15,6 +16,8 @@ from django.core.mail import send_mail
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 
 from .models import (
@@ -25,13 +28,21 @@ from .models import (
     Product,
     ProductImage,
     ProductVariant,
+    PromoBanner,
+    StoreSetting,
 )
 
 FREE_DELIVERY_THRESHOLD = 99
 DEFAULT_DELIVERY_FEE = 15
 
 
-def _delete_file_if_unused(file_name, storage=None, exclude_product_id=None, exclude_gallery_id=None):
+def _delete_file_if_unused(
+    file_name,
+    storage=None,
+    exclude_product_id=None,
+    exclude_gallery_id=None,
+    exclude_banner_id=None,
+):
     if not file_name:
         return
 
@@ -43,7 +54,11 @@ def _delete_file_if_unused(file_name, storage=None, exclude_product_id=None, exc
     if exclude_gallery_id is not None:
         gal_qs = gal_qs.exclude(id=exclude_gallery_id)
 
-    if prod_qs.exists() or gal_qs.exists():
+    banner_qs = PromoBanner.objects.filter(image=file_name)
+    if exclude_banner_id is not None:
+        banner_qs = banner_qs.exclude(id=exclude_banner_id)
+
+    if prod_qs.exists() or gal_qs.exists() or banner_qs.exists():
         return
 
     active_storage = storage or Product._meta.get_field('image').storage
@@ -63,6 +78,13 @@ def _delete_file_if_unused(file_name, storage=None, exclude_product_id=None, exc
                 pass
 
 
+def _get_store_setting():
+    setting_obj = StoreSetting.objects.order_by('id').first()
+    if not setting_obj:
+        setting_obj = StoreSetting.objects.create(show_promo_strip=True, banner_interval_seconds=4)
+    return setting_obj
+
+
 def _calculate_delivery(item_total):
     if item_total <= 0:
         return 0, 0
@@ -70,6 +92,155 @@ def _calculate_delivery(item_total):
         return 0, 0
     amount_short = FREE_DELIVERY_THRESHOLD - item_total
     return DEFAULT_DELIVERY_FEE, amount_short
+
+
+def _send_order_status_email(order, event_type='placed'):
+    recipient_email = (order.user.email if order.user and order.user.email else '').strip()
+    if not recipient_email:
+        return False
+
+    customer_name = (order.full_name or (order.user.first_name if order.user else '') or 'Customer').strip()
+    safe_name = escape(customer_name)
+    safe_address = escape(order.address or '')
+    ist_now = timezone.now().astimezone(ZoneInfo('Asia/Kolkata'))
+    time_str = ist_now.strftime('%d %b %Y, %I:%M %p')
+
+    status_meta = {
+        'placed': {
+            'subject': f'QuickMart - Order #{order.id} Confirmed / Placed',
+            'badge_bg': '#16a34a',
+            'badge_text': 'ORDER PLACED',
+            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> सफलतापूर्वक प्राप्त हो गया है!',
+            'note': 'हमारी टीम आपके ऑर्डर की तैयारी कर रही है। जैसे ही स्थिति बदलेगी, आपको अपडेट मिल जाएगा।',
+        },
+        'Confirmed': {
+            'subject': f'QuickMart - Order #{order.id} Confirmed',
+            'badge_bg': '#2563eb',
+            'badge_text': 'CONFIRMED',
+            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> कन्फर्म हो गया है।',
+            'note': 'आपका सामान पैक किया जा रहा है और जल्द ही डिस्पैच के लिए तैयार होगा।',
+        },
+        'Out for Delivery': {
+            'subject': f'QuickMart - Order #{order.id} Out for Delivery',
+            'badge_bg': '#d97706',
+            'badge_text': 'OUT FOR DELIVERY',
+            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> डिलीवरी के लिए निकल चुका है!',
+            'note': 'कृपया अपना फ़ोन और पता उपलब्ध रखें ताकि डिलीवरी आसानी से हो सके।',
+        },
+        'Delivered': {
+            'subject': f'QuickMart - Order #{order.id} Delivered',
+            'badge_bg': '#0c831f',
+            'badge_text': 'DELIVERED',
+            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> सफलतापूर्वक डिलीवर हो गया है!',
+            'note': 'QuickMart से खरीदारी करने के लिए धन्यवाद। ताज़ी सब्ज़ियों और ज़रूरी सामान के लिए फिर जुड़ें!',
+        },
+    }
+
+    meta = status_meta.get(event_type)
+    if not meta:
+        return False
+
+    order_items = list(order.items.all())
+    item_lines_plain = []
+    item_rows_html = []
+    for it in order_items:
+        item_lines_plain.append(f"- {it.product_name} ({it.variant_label}) x {it.qty} = ₹{it.subtotal}")
+        item_rows_html.append(
+            f"<tr>"
+            f"<td style='padding:6px 4px; border-bottom:1px solid #f1f5f9; font-size:13px; color:#111827;'>"
+            f"{escape(it.product_name)} <span style='color:#6b7280;'>({escape(it.variant_label)})</span> &times; {it.qty}"
+            f"</td>"
+            f"<td style='padding:6px 4px; border-bottom:1px solid #f1f5f9; font-size:13px; font-weight:700; color:#111827; text-align:right;'>"
+            f"₹{it.subtotal}"
+            f"</td>"
+            f"</tr>"
+        )
+
+    delivery_label = "FREE" if order.delivery_fee == 0 else f"₹{order.delivery_fee}"
+    plain_message = (
+        f"नमस्ते {customer_name},\n\n"
+        f"Order #{order.id} | Status: {order.status} ({meta['badge_text']})\n"
+        f"Items:\n" + ("\n".join(item_lines_plain) if item_lines_plain else "Items summary attached in order.") + "\n\n"
+        f"Item Total: ₹{order.item_total}\n"
+        f"Delivery Fee: {delivery_label}\n"
+        f"Total Amount: ₹{order.total_amount}\n"
+        f"Address: {order.address}\n"
+        f"Updated at: {time_str}\n\n"
+        f"धन्यवाद,\nQuickMart Team"
+    )
+
+    items_table_html = ""
+    if item_rows_html:
+        items_table_html = (
+            "<table style='width:100%; border-collapse:collapse; margin:12px 0 14px;'>"
+            + "".join(item_rows_html)
+            + "</table>"
+        )
+
+    html_message = f"""
+    <div style="background-color:#f4f6f8; padding:22px 12px; font-family:Arial, sans-serif;">
+        <div style="max-width:460px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px; padding:24px 20px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+            <div style="text-align:center; font-size:21px; font-weight:900; color:#0c831f; margin-bottom:12px;">
+                QuickMart &#128722;
+            </div>
+
+            <div style="text-align:center; margin-bottom:16px;">
+                <span style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:0.8px; padding:5px 12px; border-radius:999px;">
+                    {meta['badge_text']} &bull; ORDER #{order.id}
+                </span>
+            </div>
+
+            <p style="font-size:14.5px; color:#111827; margin:0 0 10px;">
+                नमस्ते <strong>{safe_name}</strong>,
+            </p>
+
+            <p style="font-size:14px; color:#1f2937; line-height:1.5; margin:0 0 10px;">
+                {meta['headline']}
+            </p>
+
+            {items_table_html}
+
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:13px; color:#334155; margin-bottom:14px;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+                    <span>Items Total:</span>
+                    <strong>₹{order.item_total}</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                    <span>Delivery Fee:</span>
+                    <strong>{delivery_label}</strong>
+                </div>
+                <div style="border-top:1px dashed #cbd5e1; padding-top:6px; font-size:14px; color:#0f172a;">
+                    <strong>Total Payable: ₹{order.total_amount}</strong>
+                </div>
+                <div style="margin-top:8px; font-size:12px; color:#475569; line-height:1.4;">
+                    <strong>Delivery Address:</strong> {safe_address}
+                </div>
+            </div>
+
+            <p style="font-size:12.5px; color:#374151; line-height:1.5; margin:0 0 16px;">
+                {meta['note']}<br>
+                <span style="color:#6b7280;">समय: <strong>{time_str}</strong></span>
+            </p>
+
+            <div style="border-top:1px solid #e5e7eb; padding-top:12px; text-align:center; font-size:12.5px; color:#6b7280;">
+                धन्यवाद, <strong style="color:#374151;">QuickMart Team</strong>
+            </div>
+        </div>
+    </div>
+    """
+
+    try:
+        send_mail(
+            subject=meta['subject'],
+            message=plain_message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=[recipient_email],
+            fail_silently=False,
+            html_message=html_message,
+        )
+        return True
+    except Exception:
+        return False
 
 
 def _get_cart_summary(cart):
@@ -144,6 +315,14 @@ def store_home(request, category_slug=None):
         ).strip()
         customer_first_name = full_name.split()[0] if full_name else request.user.username
 
+    store_setting = _get_store_setting()
+    promo_banners = (
+        list(PromoBanner.objects.filter(is_active=True))
+        if store_setting.show_promo_strip
+        else []
+    )
+    banner_interval_seconds = max(1, min(60, int(store_setting.banner_interval_seconds or 4)))
+
     context = {
         'categories': categories,
         'selected_category': selected_category,
@@ -154,6 +333,8 @@ def store_home(request, category_slug=None):
         'total_amount': total_amount,
         'total_savings': total_savings,
         'customer_first_name': customer_first_name,
+        'promo_banners': promo_banners,
+        'banner_interval_ms': banner_interval_seconds * 1000,
     }
     return render(request, 'store/home.html', context)
 
@@ -262,18 +443,64 @@ def forgot_password_view(request):
             'expires_at': time.time() + 600,
         }
 
+        profile = CustomerProfile.objects.filter(user=user).first()
+        display_name = (
+            profile.full_name
+            if profile and profile.full_name
+            else (user.first_name or user.username)
+        ).strip()
+        safe_name = escape(display_name)
+        ist_now = timezone.now().astimezone(ZoneInfo('Asia/Kolkata'))
+        sent_time_str = ist_now.strftime('%d %b %Y, %I:%M %p')
+
+        plain_message = (
+            f"नमस्ते {display_name},\n\n"
+            f"QuickMart में आपका स्वागत है! आपके अकाउंट का पासवर्ड रीसेट करने का OTP नीचे दिया गया है:\n\n"
+            f"{otp}\n\n"
+            f"यह OTP {sent_time_str} पर भेजा गया है और केवल 10 मिनट के लिए मान्य है। कृपया इसे किसी के साथ शेयर न करें।\n\n"
+            f"धन्यवाद,\n"
+            f"QuickMart Team"
+        )
+
+        html_message = f"""
+        <div style="background-color:#f4f6f8; padding:24px 12px; font-family:Arial, sans-serif;">
+            <div style="max-width:440px; margin:0 auto; background:#ffffff; border:1px solid #e5e7eb; border-radius:16px; padding:26px 22px; box-shadow:0 4px 14px rgba(0,0,0,0.06);">
+                <div style="text-align:center; font-size:22px; font-weight:900; color:#0c831f; margin-bottom:20px;">
+                    QuickMart &#128722;
+                </div>
+
+                <p style="font-size:15px; color:#111827; margin:0 0 12px;">
+                    नमस्ते <strong>{safe_name}</strong>,
+                </p>
+
+                <p style="font-size:14.5px; color:#374151; line-height:1.55; margin:0 0 20px;">
+                    QuickMart में आपका स्वागत है! आपके अकाउंट का पासवर्ड रीसेट करने का OTP नीचे दिया गया है:
+                </p>
+
+                <div style="background:#38d36b; color:#0b1f12; font-size:30px; font-weight:900; letter-spacing:6px; text-align:center; padding:14px 16px; border-radius:12px; margin:0 0 20px;">
+                    {otp}
+                </div>
+
+                <p style="font-size:13.5px; color:#374151; line-height:1.55; margin:0 0 22px;">
+                    यह OTP <strong>{sent_time_str}</strong> पर भेजा गया है और केवल <strong>10 मिनट</strong> के लिए मान्य है। कृपया इसे किसी के साथ शेयर न करें।
+                </p>
+
+                <div style="border-top:1px solid #e5e7eb; padding-top:14px; text-align:center; font-size:13px; color:#6b7280; line-height:1.5;">
+                    धन्यवाद,<br>
+                    <strong style="color:#374151;">QuickMart Team</strong>
+                </div>
+            </div>
+        </div>
+        """
+
         try:
             send_mail(
-                subject='QuickMart - Password Reset OTP',
-                message=(
-                    f"Namaste {user.first_name or user.username},\n\n"
-                    f"Aapka QuickMart password reset OTP hai: {otp}\n"
-                    f"Yeh OTP 10 minute tak valid hai. Kisi ke saath share na karein.\n\n"
-                    f"- QuickMart Team"
-                ),
+                subject=f'QuickMart - Password Reset OTP: {otp}',
+                message=plain_message,
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[user.email],
                 fail_silently=False,
+                html_message=html_message,
             )
             messages.success(request, f'OTP aapki Gmail ID ({user.email}) par bhej diya gaya hai.')
             return redirect('verify_reset_otp')
@@ -403,6 +630,11 @@ def place_order(request):
     profile.address = address
     profile.save()
 
+    try:
+        _send_order_status_email(order, event_type='placed')
+    except Exception:
+        pass
+
     request.session['cart'] = {}
     return render(request, 'store/order_success.html', {'order': order})
 
@@ -521,6 +753,7 @@ def update_order_schedule(request, order_id):
         return redirect('orders_dashboard')
 
     order = get_object_or_404(Order, id=order_id)
+    previous_status = order.status
 
     new_status = request.POST.get('status', '').strip()
     delivery_date_str = request.POST.get('delivery_date', '').strip()
@@ -548,6 +781,13 @@ def update_order_schedule(request, order_id):
         order.delivery_partner = None
 
     order.save()
+
+    if previous_status != order.status and order.status in {'Confirmed', 'Out for Delivery', 'Delivered'}:
+        try:
+            _send_order_status_email(order, event_type=order.status)
+        except Exception:
+            pass
+
     messages.success(request, f"Order #{order.id} update ho gaya ({order.status}).")
 
     redirect_url = request.META.get('HTTP_REFERER')
@@ -590,11 +830,17 @@ def delivery_update_status(request, order_id):
         return redirect('delivery_portal')
 
     order = get_object_or_404(Order, id=order_id, delivery_partner=request.user)
+    previous_status = order.status
     new_status = request.POST.get('status', '').strip()
 
     if new_status in {'Out for Delivery', 'Delivered'}:
         order.status = new_status
         order.save()
+        if previous_status != order.status:
+            try:
+                _send_order_status_email(order, event_type=new_status)
+            except Exception:
+                pass
         if new_status == 'Delivered':
             messages.success(request, f"Order #{order.id} Delivered mark ho gaya!")
         else:
@@ -610,10 +856,94 @@ def delivery_update_status(request, order_id):
 
 @staff_member_required(login_url='login')
 def product_manager_dashboard(request):
+    store_setting = _get_store_setting()
+
     if request.method == 'POST':
         action = request.POST.get('action')
 
-        if action == 'add_product':
+        if action == 'update_banner_settings':
+            show_strip = request.POST.get('show_promo_strip') == 'on'
+            raw_seconds = (request.POST.get('banner_interval_seconds') or '').strip()
+            try:
+                sec = int(raw_seconds)
+            except ValueError:
+                sec = store_setting.banner_interval_seconds or 4
+            sec = max(1, min(60, sec))
+
+            store_setting.show_promo_strip = show_strip
+            store_setting.banner_interval_seconds = sec
+            store_setting.save()
+
+            status_label = "ON" if show_strip else "OFF"
+            messages.success(request, f"Banner Strip {status_label} kar diya gaya (Interval: {sec} second).")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'add_banner':
+            title = (request.POST.get('title') or '').strip()
+            subtitle = (request.POST.get('subtitle') or '').strip()
+            link_url = (request.POST.get('link_url') or '').strip()
+            sort_raw = (request.POST.get('sort_order') or '').strip()
+            is_active = request.POST.get('is_active') == 'on'
+            image = request.FILES.get('image')
+
+            if not (title or subtitle or image):
+                messages.error(request, "Kripya kam se kam ek Banner Image ya Title/Subtitle dein.")
+                return redirect('product_manager_dashboard')
+
+            sort_order = int(sort_raw) if sort_raw.isdigit() else PromoBanner.objects.count()
+            banner = PromoBanner.objects.create(
+                title=title,
+                subtitle=subtitle,
+                image=image,
+                link_url=link_url,
+                is_active=is_active,
+                sort_order=sort_order,
+            )
+            display_label = banner.title or banner.subtitle or f"Banner #{banner.id}"
+            messages.success(request, f"Banner '{display_label}' add ho gaya.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'update_banner_image':
+            banner = get_object_or_404(PromoBanner, id=request.POST.get('banner_id'))
+            new_image = request.FILES.get('image')
+            if not new_image:
+                messages.error(request, "Kripya nayi banner photo select karein.")
+                return redirect('product_manager_dashboard')
+
+            old_name = banner.image.name if banner.image else ''
+            old_storage = banner.image.storage if banner.image else None
+
+            banner.image = new_image
+            banner.save(update_fields=['image'])
+
+            if old_name and old_name != banner.image.name:
+                _delete_file_if_unused(old_name, old_storage, exclude_banner_id=banner.id)
+
+            display_label = banner.title or banner.subtitle or f"Banner #{banner.id}"
+            messages.success(request, f"Banner '{display_label}' ki photo update ho gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'toggle_banner':
+            banner = get_object_or_404(PromoBanner, id=request.POST.get('banner_id'))
+            banner.is_active = not banner.is_active
+            banner.save(update_fields=['is_active'])
+            state_txt = "Active" if banner.is_active else "Hidden"
+            display_label = banner.title or banner.subtitle or f"Banner #{banner.id}"
+            messages.success(request, f"Banner '{display_label}' ab {state_txt} hai.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'delete_banner':
+            banner = get_object_or_404(PromoBanner, id=request.POST.get('banner_id'))
+            old_name = banner.image.name if banner.image else ''
+            old_storage = banner.image.storage if banner.image else None
+            banner_id = banner.id
+            display_label = banner.title or banner.subtitle or f"Banner #{banner.id}"
+            banner.delete()
+            _delete_file_if_unused(old_name, old_storage, exclude_banner_id=banner_id)
+            messages.success(request, f"Banner '{display_label}' delete kar diya gaya.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'add_product':
             cat_id = request.POST.get('category')
             name = (request.POST.get('name') or '').strip()
             label = (request.POST.get('label') or '').strip()
@@ -784,6 +1114,7 @@ def product_manager_dashboard(request):
         'total_variants': ProductVariant.objects.count(),
     }
     upload_report = request.session.pop('excel_upload_report', None)
+    promo_banners = list(PromoBanner.objects.all())
 
     return render(request, 'store/product_manager.html', {
         'categories': categories,
@@ -795,6 +1126,8 @@ def product_manager_dashboard(request):
         'stock_filter': stock_filter,
         'search_query': q,
         'upload_report': upload_report,
+        'store_setting': store_setting,
+        'promo_banners': promo_banners,
     })
 
 

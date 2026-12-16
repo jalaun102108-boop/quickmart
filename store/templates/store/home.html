@@ -302,6 +302,153 @@
         }
         .search-bar button:hover { background: var(--qm-accent-dark); }
 
+        /* Auto-Sliding Banner Strip Below Header */
+        .qm-banner-section {
+            max-width: 1180px;
+            margin: 10px auto 0;
+            padding: 0 10px;
+        }
+        .qm-banner-box {
+            position: relative;
+            background: #ffffff;
+            border: 1.5px solid rgba(12, 131, 31, 0.28);
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+        .qm-banner-track {
+            display: flex;
+            align-items: center;
+            transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+            will-change: transform;
+        }
+        .qm-banner-slide {
+            min-width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 8px 12px;
+            text-decoration: none;
+            color: #111827;
+            background: linear-gradient(110deg, #ffffff 0%, #f0fdf4 65%, #dcfce7 100%);
+        }
+        .qm-banner-slide-photo-only {
+            padding: 0;
+            background: #0b1936;
+            aspect-ratio: 4 / 1;
+            overflow: hidden;
+        }
+        .qm-banner-full-img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center;
+            display: block;
+        }
+        .qm-banner-main {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+            flex: 1;
+        }
+        .qm-banner-img-wrap {
+            width: 128px;
+            height: 76px;
+            border-radius: 10px;
+            overflow: hidden;
+            flex-shrink: 0;
+            border: 1.5px solid #bbf7d0;
+            background: #0f172a;
+        }
+        .qm-banner-img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center;
+            display: block;
+        }
+        .qm-banner-icon {
+            width: 54px;
+            height: 54px;
+            border-radius: 12px;
+            background: #fef08a;
+            color: #0f172a;
+            font-size: 20px;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .qm-banner-text {
+            min-width: 0;
+            flex: 1;
+        }
+        .qm-banner-title {
+            font-size: 14.5px;
+            font-weight: 900;
+            color: #0f172a;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .qm-banner-sub {
+            font-size: 12px;
+            color: #334155;
+            margin-top: 3px;
+            line-height: 1.35;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .qm-banner-tag {
+            flex-shrink: 0;
+            background: var(--qm-accent);
+            color: #ffffff;
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 4px 10px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        @media (max-width: 560px) {
+            .qm-banner-img-wrap {
+                width: 96px;
+                height: 64px;
+            }
+            .qm-banner-title {
+                font-size: 13px;
+            }
+            .qm-banner-tag {
+                display: none;
+            }
+        }
+        .qm-banner-dots {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            padding: 4px 10px 6px;
+            background: #ffffff;
+        }
+        .qm-banner-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            border: none;
+            background: #cbd5e1;
+            cursor: pointer;
+            padding: 0;
+            transition: width 0.25s ease, background-color 0.25s ease;
+        }
+        .qm-banner-dot.active {
+            width: 18px;
+            background: var(--qm-accent);
+        }
+
         /* Main Split Layout: Left Category Rail + Right Product Grid */
         .store-shell {
             display: flex; align-items: flex-start;
@@ -598,6 +745,70 @@
     </div>
 </header>
 
+{% if promo_banners %}
+    <section class="qm-banner-section" aria-label="Featured Highlights">
+        <div class="qm-banner-box" id="qmBannerBox">
+            <div class="qm-banner-track" id="qmBannerTrack">
+                {% for b in promo_banners %}
+                    {% if not b.title and not b.subtitle and b.image %}
+                        {% if b.link_url %}
+                            <a href="{{ b.link_url }}" class="qm-banner-slide qm-banner-slide-photo-only">
+                        {% else %}
+                            <div class="qm-banner-slide qm-banner-slide-photo-only">
+                        {% endif %}
+                            <img src="{{ b.image.url }}" alt="Promo Banner" class="qm-banner-full-img">
+                        {% if b.link_url %}
+                            </a>
+                        {% else %}
+                            </div>
+                        {% endif %}
+                    {% else %}
+                        {% if b.link_url %}
+                            <a href="{{ b.link_url }}" class="qm-banner-slide">
+                        {% else %}
+                            <div class="qm-banner-slide">
+                        {% endif %}
+                            <div class="qm-banner-main">
+                                {% if b.image %}
+                                    <div class="qm-banner-img-wrap">
+                                        <img src="{{ b.image.url }}" alt="{{ b.title }}" class="qm-banner-img">
+                                    </div>
+                                {% else %}
+                                    <div class="qm-banner-icon">&#10024;</div>
+                                {% endif %}
+                                <div class="qm-banner-text">
+                                    {% if b.title %}
+                                        <div class="qm-banner-title">{{ b.title }}</div>
+                                    {% endif %}
+                                    {% if b.subtitle %}
+                                        <div class="qm-banner-sub">{{ b.subtitle }}</div>
+                                    {% endif %}
+                                </div>
+                            </div>
+                            <span class="qm-banner-tag">QuickMart</span>
+                        {% if b.link_url %}
+                            </a>
+                        {% else %}
+                            </div>
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            {% if promo_banners|length > 1 %}
+                <div class="qm-banner-dots" id="qmBannerDots">
+                    {% for b in promo_banners %}
+                        <button type="button"
+                                class="qm-banner-dot {% if forloop.first %}active{% endif %}"
+                                data-slide-index="{{ forloop.counter0 }}"
+                                aria-label="Slide {{ forloop.counter }}"></button>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        </div>
+    </section>
+{% endif %}
+
 <div class="store-shell">
     <!-- Left Vertical Category Sidebar -->
     <aside class="cat-sidebar">
@@ -758,6 +969,54 @@
                 accBtn.setAttribute('aria-expanded', 'false');
             }
         });
+    }
+
+    const bannerBox = document.getElementById('qmBannerBox');
+    const bannerTrack = document.getElementById('qmBannerTrack');
+    const bannerDots = bannerBox ? Array.from(bannerBox.querySelectorAll('.qm-banner-dot')) : [];
+    const slideCount = bannerTrack ? bannerTrack.children.length : 0;
+    const intervalMs = Number("{{ banner_interval_ms|default:4000 }}") || 4000;
+
+    if (bannerBox && bannerTrack && slideCount > 1) {
+        let currentIndex = 0;
+        let timerId = null;
+
+        function goToSlide(idx) {
+            currentIndex = ((idx % slideCount) + slideCount) % slideCount;
+            bannerTrack.style.transform = `translateX(-${currentIndex * 100}%)`;
+            bannerDots.forEach((dot, i) => {
+                dot.classList.toggle('active', i === currentIndex);
+            });
+        }
+
+        function startAutoSlide() {
+            stopAutoSlide();
+            timerId = window.setInterval(() => {
+                goToSlide(currentIndex + 1);
+            }, Math.max(1000, intervalMs));
+        }
+
+        function stopAutoSlide() {
+            if (timerId !== null) {
+                window.clearInterval(timerId);
+                timerId = null;
+            }
+        }
+
+        bannerDots.forEach((dot) => {
+            dot.addEventListener('click', function () {
+                const idx = Number(this.getAttribute('data-slide-index') || 0);
+                goToSlide(idx);
+                startAutoSlide();
+            });
+        });
+
+        bannerBox.addEventListener('mouseenter', stopAutoSlide);
+        bannerBox.addEventListener('mouseleave', startAutoSlide);
+        bannerBox.addEventListener('touchstart', stopAutoSlide, { passive: true });
+        bannerBox.addEventListener('touchend', startAutoSlide, { passive: true });
+
+        startAutoSlide();
     }
 
     function rgbToHsl(r, g, b) {

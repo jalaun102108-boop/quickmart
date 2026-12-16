@@ -1,4 +1,7 @@
+import os
+
 from django.contrib.auth.models import User
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
@@ -157,6 +160,52 @@ class OrderItem(models.Model):
         return f"{self.product_name} ({self.variant_label}) x {self.qty}"
 
 
+class StoreSetting(models.Model):
+    show_promo_strip = models.BooleanField(
+        default=True,
+        help_text="Home page par banner strip chalane ya hatane ke liye tick/untick karein."
+    )
+    banner_interval_seconds = models.PositiveIntegerField(
+        default=4,
+        validators=[MinValueValidator(1), MaxValueValidator(60)],
+        help_text="Kitne second baad agla banner badle (1 se 60 second)."
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'Store Banner Setting'
+        verbose_name_plural = 'Store Banner Settings'
+
+    def __str__(self):
+        state = "ON" if self.show_promo_strip else "OFF"
+        return f"Banner Strip: {state} ({self.banner_interval_seconds}s)"
+
+
+class PromoBanner(models.Model):
+    title = models.CharField(
+        max_length=120,
+        blank=True,
+        help_text="Optional: agar image ke upar pehle se text likha hai toh khaali chhod sakte hain."
+    )
+    subtitle = models.CharField(max_length=220, blank=True)
+    image = models.ImageField(upload_to='banners/', blank=True, null=True)
+    link_url = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Optional: click karne par kis page/category par jaye (e.g. /category/fresh-vegetables/)"
+    )
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0, db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['sort_order', 'id']
+
+    def __str__(self):
+        label = self.title or (os.path.basename(self.image.name) if self.image else f"Banner #{self.id}")
+        return f"{label} ({'Active' if self.is_active else 'Hidden'})"
+
+
 @receiver(post_delete, sender=Product)
 def cleanup_product_image_on_delete(sender, instance, **kwargs):
     if instance.image and instance.image.name:
@@ -176,4 +225,12 @@ def cleanup_gallery_image_on_delete(sender, instance, **kwargs):
             not Product.objects.filter(image=file_name).exists()
             and not ProductImage.objects.filter(image=file_name).exists()
         ):
+            instance.image.delete(save=False)
+
+
+@receiver(post_delete, sender=PromoBanner)
+def cleanup_banner_image_on_delete(sender, instance, **kwargs):
+    if instance.image and instance.image.name:
+        file_name = instance.image.name
+        if not PromoBanner.objects.filter(image=file_name).exists():
             instance.image.delete(save=False)
