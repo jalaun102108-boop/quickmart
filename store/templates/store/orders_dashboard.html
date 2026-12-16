@@ -27,6 +27,24 @@
         }
         .nav-links a.nav-pill-blue:hover { background: #1d4ed8; color: #fff; }
 
+        .sound-toggle-btn {
+            padding: 6px 11px; border-radius: 8px; border: 1px solid #d1d5db;
+            background: #f9fafb; color: #111827; font-size: 12px; font-weight: bold; cursor: pointer;
+        }
+        .sound-toggle-btn:hover { background: #e8f8ec; border-color: #0c831f; color: #0c831f; }
+
+        .live-order-banner {
+            display: none;
+            background: #ecfdf5; border: 1.5px solid #16a34a; color: #065f46;
+            border-radius: 12px; padding: 12px 16px; margin-bottom: 14px;
+            align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+            box-shadow: 0 4px 12px rgba(22, 163, 74, 0.12);
+        }
+        .live-dot {
+            display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+            background: #16a34a; flex-shrink: 0;
+        }
+
         .msg-ok { background: #e8f8ec; color: #0c831f; border: 1px solid #86efac; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
         .msg-err { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; padding: 10px 14px; border-radius: 8px; font-size: 13px; font-weight: bold; margin-bottom: 12px; }
 
@@ -103,11 +121,28 @@
     <div class="top-bar">
         <div class="brand">QuickMart &mdash; Orders Dashboard</div>
         <div class="nav-links">
+            <button type="button" id="qmToggleSoundBtn" class="sound-toggle-btn">🔔 Sound: ON</button>
             <a href="{% url 'product_manager_dashboard' %}" class="nav-pill">Manage Products</a>
             <a href="{% url 'delivery_portal' %}" class="nav-pill-blue">Delivery Portal</a>
             <a href="{% url 'store_home' %}">Store Home</a>
             <a href="{% url 'my_orders' %}">My Orders</a>
             <a href="/admin/">Django Admin</a>
+        </div>
+    </div>
+
+    <div id="qmLiveOrderBanner" class="live-order-banner">
+        <div style="display:flex; align-items:center; gap:10px; font-size:14px;">
+            <span class="live-dot"></span>
+            <div>
+                <strong>Naya Order Aaya Hai!</strong>
+                <span id="qmLiveOrderText">Order #—</span>
+            </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+            <button type="button" id="qmReplaySoundBtn" class="sound-toggle-btn">🔊 Beep</button>
+            <a id="qmOpenNewOrderLink" href="{% url 'orders_dashboard' %}" class="btn-green" style="padding:7px 12px; font-size:12.5px;">
+                Order Dekhein &amp; Refresh
+            </a>
         </div>
     </div>
 
@@ -294,6 +329,113 @@ function syncFilterDate() {
         target.value = '';
     }
 }
+
+(function() {
+    const checkUrl = "{% url 'orders_check_new' %}";
+    const baseDashboardUrl = "{% url 'orders_dashboard' %}";
+    const pollIntervalMs = 7000;
+
+    let knownLatestId = {{ orders.0.id|default:0 }};
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    const bannerEl = document.getElementById('qmLiveOrderBanner');
+    const bannerTextEl = document.getElementById('qmLiveOrderText');
+    const openLinkEl = document.getElementById('qmOpenNewOrderLink');
+    const soundBtnEl = document.getElementById('qmToggleSoundBtn');
+    const replayBtnEl = document.getElementById('qmReplaySoundBtn');
+
+    function unlockAudio() {
+        try {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        } catch (e) {}
+    }
+
+    document.addEventListener('click', unlockAudio);
+    document.addEventListener('keydown', unlockAudio);
+
+    function playAlertChime() {
+        if (!soundEnabled) return;
+        try {
+            unlockAudio();
+            if (!audioCtx) return;
+
+            const now = audioCtx.currentTime;
+            const notes = [880, 1174.66];
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+                gain.gain.setValueAtTime(0.001, now + idx * 0.16);
+                gain.gain.exponentialRampToValueAtTime(0.2, now + idx * 0.16 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.14);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                osc.start(now + idx * 0.16);
+                osc.stop(now + idx * 0.16 + 0.15);
+            });
+        } catch (e) {}
+    }
+
+    if (soundBtnEl) {
+        soundBtnEl.addEventListener('click', function() {
+            soundEnabled = !soundEnabled;
+            soundBtnEl.textContent = soundEnabled ? '🔔 Sound: ON' : '🔕 Sound: OFF';
+            if (soundEnabled) {
+                playAlertChime();
+            }
+        });
+    }
+
+    if (replayBtnEl) {
+        replayBtnEl.addEventListener('click', function() {
+            playAlertChime();
+        });
+    }
+
+    async function checkForNewOrders() {
+        try {
+            const resp = await fetch(checkUrl, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                cache: 'no-store'
+            });
+            if (!resp.ok) return;
+            const data = await resp.json();
+            const latestId = Number(data.latest_order_id || 0);
+
+            if (latestId > knownLatestId) {
+                knownLatestId = latestId;
+
+                if (bannerEl && bannerTextEl) {
+                    const cust = data.latest_customer || 'Customer';
+                    const amt = data.latest_amount ?? '';
+                    bannerTextEl.textContent = `Order #${latestId} — ${cust}${amt !== '' ? ` (₹${amt})` : ''}`;
+                    bannerEl.style.display = 'flex';
+                }
+
+                if (openLinkEl) {
+                    openLinkEl.href = `${baseDashboardUrl}?order_id=${latestId}`;
+                }
+
+                playAlertChime();
+            }
+        } catch (e) {}
+    }
+
+    setInterval(checkForNewOrders, pollIntervalMs);
+})();
 </script>
 </body>
 </html>

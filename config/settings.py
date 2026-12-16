@@ -143,3 +143,12 @@ MAILERS = {
 }
 
 DEFAULT_FROM_EMAIL = f'QuickMart <{GMAIL_USER}>'
+STORE_ALERT_EMAILS = [
+    'ycartcart@gmail.com',
+    'yourotp6@gmail.com',
+    'amit_kulshrestha@emri.in',
+]
+
+
+TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '9186059179:AAG6sGe2vfLf-JFJ9rQjWVWo9IShCyxXBoc')
+TELEGRAM_CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '570517036')

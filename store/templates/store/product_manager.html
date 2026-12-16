@@ -122,14 +122,62 @@
         }
         .snap-pill-var:hover { background: #fde68a; }
 
+        /* Collapsible Dropdown Header & Body */
+        .collapse-toggle-btn {
+            width: 100%;
+            background: transparent;
+            border: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            cursor: pointer;
+            text-align: left;
+            padding: 0;
+        }
+        .collapse-header-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .collapse-header-left .panel-tag {
+            margin-bottom: 0;
+        }
+        .collapse-header-title {
+            font-size: 14px;
+            font-weight: 800;
+        }
+        .collapse-arrow-pill {
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 5px 10px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid rgba(15, 23, 42, 0.16);
+            color: #1f2937;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+        .collapse-body {
+            display: none;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid rgba(15, 23, 42, 0.12);
+        }
+        .collapse-body.open {
+            display: block;
+        }
+
         /* Banner & Promo Strip Manager Card */
         .card-banner {
             background: #f5f3ff;
             border: 1.5px solid #c4b5fd;
             border-left: 6px solid #6d28d9;
-            margin-bottom: 16px;
+            margin-bottom: 14px;
         }
         .card-banner .panel-tag { background: #6d28d9; color: #ffffff; }
+        .card-banner .collapse-header-title,
         .card-banner h3 { color: #4c1d95; }
 
         .banner-top-grid {
@@ -223,9 +271,66 @@
             border-top: 1px dashed #e9d5ff;
         }
 
+        /* Category Manager Card */
+        .card-category {
+            background: #fdf2f8;
+            border: 1.5px solid #f9a8d4;
+            border-left: 6px solid #be185d;
+            margin-bottom: 14px;
+        }
+        .card-category .panel-tag { background: #be185d; color: #ffffff; }
+        .card-category .collapse-header-title,
+        .card-category h3 { color: #831843; }
+        .card-category .form-row input:focus { border-color: #be185d; }
+
+        .cat-mgr-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        @media (min-width: 780px) {
+            .cat-mgr-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .cat-mgr-item {
+            background: #ffffff;
+            border: 1.5px solid #fbcfe8;
+            border-radius: 10px;
+            padding: 10px;
+        }
+        .cat-mgr-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            padding-bottom: 6px;
+            border-bottom: 1px dashed #fbcfe8;
+        }
+        .cat-thumb {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: #fce7f3;
+            border: 1px solid #f9a8d4;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 11px;
+            font-weight: 800;
+            color: #be185d;
+        }
+        .cat-thumb img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
         /* Dual Action Panels: Clearly Distinct Colors */
         .panels-grid {
-            display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px;
+            display: grid; grid-template-columns: 1fr; gap: 14px; margin-bottom: 16px; align-items: start;
         }
         @media (min-width: 860px) { .panels-grid { grid-template-columns: 1fr 1.35fr; } }
 
@@ -244,6 +349,7 @@
             border-left: 6px solid #1d4ed8;
         }
         .card-excel .panel-tag { background: #1d4ed8; color: #ffffff; }
+        .card-excel .collapse-header-title,
         .card-excel h3 { color: #1e3a8a; }
 
         .card-add-prod {
@@ -252,6 +358,7 @@
             border-left: 6px solid #0c831f;
         }
         .card-add-prod .panel-tag { background: #0c831f; color: #ffffff; }
+        .card-add-prod .collapse-header-title,
         .card-add-prod h3 { color: #065f46; }
 
         .card h3 { font-size: 15px; font-weight: 800; margin-bottom: 6px; }
@@ -493,199 +600,306 @@
         </div>
     {% endif %}
 
-    <!-- Home Banner Strip & Promo Slides Manager -->
+    <!-- Home Banner Strip & Promo Slides Manager (Collapsible Dropdown) -->
     <div class="card card-banner">
-        <span class="panel-tag">Home Banner Strip &amp; Slides</span>
-        <h3>Auto-Sliding Banner Strip (Local Landmarks &amp; Store Features)</h3>
-        <p class="hint">
-            Yahan se aap home page ki auto-sliding banner strip ko jab chahein <strong>ON/OFF</strong> kar sakte hain, kitne second baad slide badle woh set kar sakte hain, aur naye banner/landmark photos upload kar sakte hain. Agar image par pehle se text likha hai toh Title/Subtitle khaali chhod dein.
-        </p>
+        <button type="button" class="collapse-toggle-btn" onclick="toggleSection('bannerCollapseBody', 'bannerCollapseIcon')">
+            <div class="collapse-header-left">
+                <span class="panel-tag">Home Banner Strip &amp; Slides</span>
+                <span class="collapse-header-title">Auto-Sliding Banner Strip (Local Landmarks &amp; Store Features)</span>
+            </div>
+            <span id="bannerCollapseIcon" class="collapse-arrow-pill">▸ Expand</span>
+        </button>
 
-        <div class="banner-top-grid">
-            <!-- Banner Strip Global Switch + Seconds Setting -->
-            <div class="banner-sub-box">
-                <div class="banner-sub-title">Banner Strip Visibility &amp; Slide Timer</div>
-                <form method="post">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="update_banner_settings">
-                    <div class="form-row" style="align-items:center;">
-                        <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
-                            <input type="checkbox" name="show_promo_strip" {% if store_setting.show_promo_strip %}checked{% endif %} style="min-width:auto;">
-                            Home Page par Banner Strip Chalayein
-                        </label>
-                    </div>
-                    <div class="form-row" style="align-items:flex-end; margin-bottom:0;">
-                        <div style="flex:1;">
-                            <span class="file-field-label">Slide Interval (Seconds, 1–60)</span>
-                            <input type="number" name="banner_interval_seconds" value="{{ store_setting.banner_interval_seconds }}" min="1" max="60" required style="width:100%;">
+        <div id="bannerCollapseBody" class="collapse-body">
+            <p class="hint">
+                Yahan se aap home page ki auto-sliding banner strip ko jab chahein <strong>ON/OFF</strong> kar sakte hain, kitne second baad slide badle woh set kar sakte hain, aur naye banner/landmark photos upload kar sakte hain. Agar image par pehle se text likha hai toh Title/Subtitle khaali chhod dein.
+            </p>
+
+            <div class="banner-top-grid">
+                <!-- Banner Strip Global Switch + Seconds Setting -->
+                <div class="banner-sub-box">
+                    <div class="banner-sub-title">Banner Strip Visibility &amp; Slide Timer</div>
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="update_banner_settings">
+                        <div class="form-row" style="align-items:center;">
+                            <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px; cursor:pointer;">
+                                <input type="checkbox" name="show_promo_strip" {% if store_setting.show_promo_strip %}checked{% endif %} style="min-width:auto;">
+                                Home Page par Banner Strip Chalayein
+                            </label>
                         </div>
-                        <button type="submit" class="btn btn-purple">Save Banner Settings</button>
-                    </div>
-                </form>
+                        <div class="form-row" style="align-items:flex-end; margin-bottom:0;">
+                            <div style="flex:1;">
+                                <span class="file-field-label">Slide Interval (Seconds, 1–60)</span>
+                                <input type="number" name="banner_interval_seconds" value="{{ store_setting.banner_interval_seconds }}" min="1" max="60" required style="width:100%;">
+                            </div>
+                            <button type="submit" class="btn btn-purple">Save Banner Settings</button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Add New Banner Slide -->
+                <div class="banner-sub-box">
+                    <div class="banner-sub-title">+ Add New Banner / Landmark / Feature</div>
+                    <form method="post" enctype="multipart/form-data">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="add_banner">
+                        <div class="form-row">
+                            <input type="text" name="title" placeholder="Title (optional if text is on image)">
+                            <input type="text" name="subtitle" placeholder="Short subtitle (optional)">
+                        </div>
+                        <div class="form-row">
+                            <input type="text" name="link_url" placeholder="Link URL (optional, e.g. /category/fresh-vegetables/)">
+                            <input type="number" name="sort_order" placeholder="Order (0, 1, 2...)" min="0" style="max-width:120px;">
+                        </div>
+                        <div class="form-row" style="align-items:center; justify-content:space-between; margin-bottom:0;">
+                            <input type="file" name="image" accept="image/*" style="flex:1; min-width:150px;">
+                            <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
+                                <input type="checkbox" name="is_active" checked style="min-width:auto;"> Active
+                            </label>
+                            <button type="submit" class="btn btn-green">+ Add Banner</button>
+                        </div>
+                    </form>
+                </div>
             </div>
 
-            <!-- Add New Banner Slide -->
-            <div class="banner-sub-box">
-                <div class="banner-sub-title">+ Add New Banner / Landmark / Feature</div>
-                <form method="post" enctype="multipart/form-data">
-                    {% csrf_token %}
-                    <input type="hidden" name="action" value="add_banner">
-                    <div class="form-row">
-                        <input type="text" name="title" placeholder="Title (optional if text is on image)">
-                        <input type="text" name="subtitle" placeholder="Short subtitle (optional)">
-                    </div>
-                    <div class="form-row">
-                        <input type="text" name="link_url" placeholder="Link URL (optional, e.g. /category/fresh-vegetables/)">
-                        <input type="number" name="sort_order" placeholder="Order (0, 1, 2...)" min="0" style="max-width:120px;">
-                    </div>
-                    <div class="form-row" style="align-items:center; justify-content:space-between; margin-bottom:0;">
-                        <input type="file" name="image" accept="image/*" style="flex:1; min-width:150px;">
-                        <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
-                            <input type="checkbox" name="is_active" checked style="min-width:auto;"> Active
-                        </label>
-                        <button type="submit" class="btn btn-green">+ Add Banner</button>
-                    </div>
-                </form>
-            </div>
-        </div>
+            {% if promo_banners %}
+                <div class="banner-cards-grid">
+                    {% for b in promo_banners %}
+                        <div class="banner-item-card">
+                            <div class="banner-item-head">
+                                <div class="banner-item-info">
+                                    <div class="banner-thumb">
+                                        {% if b.image %}
+                                            <img src="{{ b.image.url }}" alt="{{ b.title|default:'Banner' }}">
+                                        {% else %}
+                                            Feature
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <div class="banner-item-title">{{ b.title|default:"Image-only Banner" }}</div>
+                                        {% if b.subtitle %}
+                                            <div class="banner-item-sub">{{ b.subtitle }}</div>
+                                        {% endif %}
+                                        {% if b.link_url %}
+                                            <div class="banner-item-sub" style="color:#6d28d9;">Link: {{ b.link_url }}</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
 
-        {% if promo_banners %}
-            <div class="banner-cards-grid">
-                {% for b in promo_banners %}
-                    <div class="banner-item-card">
-                        <div class="banner-item-head">
-                            <div class="banner-item-info">
-                                <div class="banner-thumb">
-                                    {% if b.image %}
-                                        <img src="{{ b.image.url }}" alt="{{ b.title|default:'Banner' }}">
+                                <form method="post">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="toggle_banner">
+                                    <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                    {% if b.is_active %}
+                                        <button type="submit" class="btn btn-green">Active</button>
                                     {% else %}
-                                        Feature
+                                        <button type="submit" class="btn btn-amber">Hidden</button>
                                     {% endif %}
-                                </div>
-                                <div>
-                                    <div class="banner-item-title">{{ b.title|default:"Image-only Banner" }}</div>
-                                    {% if b.subtitle %}
-                                        <div class="banner-item-sub">{{ b.subtitle }}</div>
-                                    {% endif %}
-                                    {% if b.link_url %}
-                                        <div class="banner-item-sub" style="color:#6d28d9;">Link: {{ b.link_url }}</div>
-                                    {% endif %}
-                                </div>
+                                </form>
                             </div>
 
-                            <form method="post">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="toggle_banner">
-                                <input type="hidden" name="banner_id" value="{{ b.id }}">
-                                {% if b.is_active %}
-                                    <button type="submit" class="btn btn-green">Active</button>
-                                {% else %}
-                                    <button type="submit" class="btn btn-amber">Hidden</button>
-                                {% endif %}
-                            </form>
+                            <div class="banner-actions-row">
+                                <form method="post" enctype="multipart/form-data" class="img-update-form" style="flex:1;">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="update_banner_image">
+                                    <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                    <input type="file" name="image" accept="image/*" required>
+                                    <button type="submit" class="btn btn-blue">Change Photo</button>
+                                </form>
+
+                                <form method="post" onsubmit="return confirm('Kya aap is banner ko delete karna chahte hain?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_banner">
+                                    <input type="hidden" name="banner_id" value="{{ b.id }}">
+                                    <button type="submit" class="btn btn-red">Delete</button>
+                                </form>
+                            </div>
                         </div>
-
-                        <div class="banner-actions-row">
-                            <form method="post" enctype="multipart/form-data" class="img-update-form" style="flex:1;">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="update_banner_image">
-                                <input type="hidden" name="banner_id" value="{{ b.id }}">
-                                <input type="file" name="image" accept="image/*" required>
-                                <button type="submit" class="btn btn-blue">Change Photo</button>
-                            </form>
-
-                            <form method="post" onsubmit="return confirm('Kya aap is banner ko delete karna chahte hain?');">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="delete_banner">
-                                <input type="hidden" name="banner_id" value="{{ b.id }}">
-                                <button type="submit" class="btn btn-red">Delete</button>
-                            </form>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <div style="font-size:12px; color:#5b21b6; font-weight:700;">
-                Abhi koi banner add nahi hai — upar form se apna pehla landmark ya store feature banner add karein.
-            </div>
-        {% endif %}
-    </div>
-
-    <!-- Bulk Excel Rate Upload + Add Product -->
-    <div class="panels-grid">
-        <div class="card card-excel">
-            <span class="panel-tag">Excel Rate Sheet</span>
-            <h3>Bulk Rate Update via Excel (.xlsx)</h3>
-            <p class="hint">
-                Pehle current rate sheet download karein, Excel mein <strong>price</strong> / <strong>mrp</strong> edit karein, aur wapas upload karein. Lookup <strong>product_name</strong> + <strong>variant_label</strong> se hota hai.
-            </p>
-            <div style="margin-bottom: 10px;">
-                <a href="{% url 'download_rate_template' %}" class="btn btn-blue">&#8681; Download Current Rate Sheet (.xlsx)</a>
-            </div>
-            <form method="post" action="{% url 'upload_rate_excel' %}" enctype="multipart/form-data">
-                {% csrf_token %}
-                <div class="form-row">
-                    <input type="file" name="rate_file" accept=".xlsx" required>
-                    <button type="submit" class="btn btn-green">Upload &amp; Update Rates</button>
+                    {% endfor %}
                 </div>
-            </form>
-
-            {% if upload_report %}
-                <div class="report-box">
-                    <strong>Excel Summary:</strong> {{ upload_report.updated_count }} variant(s) updated.
-                    {% if upload_report.skipped_rows %}
-                        <div style="margin-top:4px;"><strong>Skipped / Not Matched ({{ upload_report.skipped_rows|length }}):</strong></div>
-                        <ul>
-                            {% for item in upload_report.skipped_rows %}
-                                <li>{{ item }}</li>
-                            {% endfor %}
-                        </ul>
-                    {% endif %}
+            {% else %}
+                <div style="font-size:12px; color:#5b21b6; font-weight:700;">
+                    Abhi koi banner add nahi hai — upar form se apna pehla landmark ya store feature banner add karein.
                 </div>
             {% endif %}
         </div>
+    </div>
 
-        <div class="card card-add-prod">
-            <span class="panel-tag">New Item Form</span>
-            <h3>+ Add New Product</h3>
-            <p class="hint">Naya product, pehla pack size, details aur gallery photos ek saath jodein.</p>
-            <form method="post" enctype="multipart/form-data">
+    <!-- Category Manager (Collapsible Dropdown) -->
+    <div class="card card-category">
+        <button type="button" class="collapse-toggle-btn" onclick="toggleSection('categoryCollapseBody', 'categoryCollapseIcon')">
+            <div class="collapse-header-left">
+                <span class="panel-tag">Category Manager</span>
+                <span class="collapse-header-title">Add, Edit &amp; Order Store Categories ({{ categories_with_counts|length }})</span>
+            </div>
+            <span id="categoryCollapseIcon" class="collapse-arrow-pill">▸ Expand</span>
+        </button>
+
+        <div id="categoryCollapseBody" class="collapse-body">
+            <p class="hint">
+                Nayi category jodein, existing category ka naam, URL slug, display order ya photo badlein. Jis category mein products maujood hain woh suraksha ke liye seedha delete nahi hogi.
+            </p>
+
+            <!-- Add New Category Form -->
+            <form method="post" enctype="multipart/form-data" style="background:#ffffff; border:1px solid #fbcfe8; border-radius:10px; padding:11px 12px; margin-bottom:10px;">
                 {% csrf_token %}
-                <input type="hidden" name="action" value="add_product">
+                <input type="hidden" name="action" value="add_category">
                 <div class="form-row">
-                    <select name="category" required>
-                        <option value="">-- Select Category --</option>
-                        {% for cat in categories %}
-                            <option value="{{ cat.id }}">{{ cat.name }}</option>
-                        {% endfor %}
-                    </select>
-                    <input type="text" name="name" placeholder="Product Name (e.g. Shimla Mirch)" required>
+                    <input type="text" name="name" placeholder="New Category Name (e.g. Fresh Fruits)" required>
+                    <input type="text" name="slug" placeholder="Slug (optional, auto-generated)">
+                    <input type="number" name="sort_order" placeholder="Order (0, 1, 2...)" min="0" style="max-width:135px;">
                 </div>
-                <div class="form-row">
-                    <input type="text" name="label" placeholder="Pack (e.g. 500g)" required>
-                    <input type="number" name="price" placeholder="Selling Price (₹)" min="0" required>
-                    <input type="number" name="mrp" placeholder="MRP (₹ optional)" min="0">
-                </div>
-                <div class="form-row">
-                    <textarea name="details" placeholder="Product details (optional: freshness, origin, storage tips...)"></textarea>
-                </div>
-                <div class="form-row" style="align-items: flex-end;">
-                    <div style="flex:1; min-width:150px;">
-                        <span class="file-field-label">Main Cover Photo</span>
-                        <input type="file" name="image" accept="image/*" style="width:100%;">
-                    </div>
-                    <div style="flex:1; min-width:150px;">
-                        <span class="file-field-label">Gallery Photos (Multiple)</span>
-                        <input type="file" name="gallery_images" accept="image/*" multiple style="width:100%;">
-                    </div>
-                </div>
-                <div class="form-row" style="align-items: center; justify-content: space-between; margin-bottom: 0;">
-                    <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
-                        <input type="checkbox" name="is_available" checked style="min-width:auto;"> In Stock
-                    </label>
-                    <button type="submit" class="btn btn-green">Add Product</button>
+                <div class="form-row" style="align-items:center; justify-content:space-between; margin-bottom:0;">
+                    <input type="file" name="image" accept="image/*" style="flex:1; min-width:150px;">
+                    <button type="submit" class="btn btn-green">+ Add Category</button>
                 </div>
             </form>
+
+            <!-- Existing Categories Grid -->
+            {% if categories_with_counts %}
+                <div class="cat-mgr-grid">
+                    {% for cat in categories_with_counts %}
+                        <div class="cat-mgr-item">
+                            <div class="cat-mgr-top">
+                                <div style="display:flex; align-items:center; gap:8px; min-width:0;">
+                                    <div class="cat-thumb">
+                                        {% if cat.image %}
+                                            <img src="{{ cat.image.url }}" alt="{{ cat.name }}">
+                                        {% else %}
+                                            {{ cat.name|slice:":1" }}
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <div style="font-size:13px; font-weight:800; color:#111827;">{{ cat.name }}</div>
+                                        <div style="font-size:11px; color:#6b7280;">{{ cat.product_count }} product(s) &bull; /category/{{ cat.slug }}/</div>
+                                    </div>
+                                </div>
+
+                                <form method="post" onsubmit="return confirm('Kya aap category {{ cat.name }} delete karna chahte hain?');">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="action" value="delete_category">
+                                    <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                    <button type="submit" class="btn btn-red">Delete</button>
+                                </form>
+                            </div>
+
+                            <form method="post" enctype="multipart/form-data">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="update_category">
+                                <input type="hidden" name="category_id" value="{{ cat.id }}">
+                                <div class="form-row">
+                                    <input type="text" name="name" value="{{ cat.name }}" placeholder="Category Name" required>
+                                    <input type="text" name="slug" value="{{ cat.slug }}" placeholder="Slug" required>
+                                    <input type="number" name="sort_order" value="{{ cat.sort_order }}" min="0" style="max-width:85px;" title="Sort Order">
+                                </div>
+                                <div class="form-row" style="align-items:center; justify-content:space-between; margin-bottom:0;">
+                                    <input type="file" name="image" accept="image/*" style="flex:1; min-width:140px; font-size:11px;">
+                                    <button type="submit" class="btn btn-blue">Save Category</button>
+                                </div>
+                            </form>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div style="font-size:12px; color:#831843; font-weight:700;">
+                    Abhi koi category nahi hai — upar form se pehli category add karein.
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Bulk Excel Rate Upload + Add Product (Both Collapsible Dropdowns) -->
+    <div class="panels-grid">
+        <div class="card card-excel">
+            <button type="button" class="collapse-toggle-btn" onclick="toggleSection('excelCollapseBody', 'excelCollapseIcon')">
+                <div class="collapse-header-left">
+                    <span class="panel-tag">Excel Rate Sheet</span>
+                    <span class="collapse-header-title">Bulk Rate Update (.xlsx)</span>
+                </div>
+                <span id="excelCollapseIcon" class="collapse-arrow-pill">▸ Expand</span>
+            </button>
+
+            <div id="excelCollapseBody" class="collapse-body {% if upload_report %}open{% endif %}">
+                <p class="hint">
+                    Pehle current rate sheet download karein, Excel mein <strong>price</strong> / <strong>mrp</strong> edit karein, aur wapas upload karein. Lookup <strong>product_name</strong> + <strong>variant_label</strong> se hota hai.
+                </p>
+                <div style="margin-bottom: 10px;">
+                    <a href="{% url 'download_rate_template' %}" class="btn btn-blue">&#8681; Download Current Rate Sheet (.xlsx)</a>
+                </div>
+                <form method="post" action="{% url 'upload_rate_excel' %}" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <div class="form-row">
+                        <input type="file" name="rate_file" accept=".xlsx" required>
+                        <button type="submit" class="btn btn-green">Upload &amp; Update Rates</button>
+                    </div>
+                </form>
+
+                {% if upload_report %}
+                    <div class="report-box">
+                        <strong>Excel Summary:</strong> {{ upload_report.updated_count }} variant(s) updated.
+                        {% if upload_report.skipped_rows %}
+                            <div style="margin-top:4px;"><strong>Skipped / Not Matched ({{ upload_report.skipped_rows|length }}):</strong></div>
+                            <ul>
+                                {% for item in upload_report.skipped_rows %}
+                                    <li>{{ item }}</li>
+                                {% endfor %}
+                            </ul>
+                        {% endif %}
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card card-add-prod">
+            <button type="button" class="collapse-toggle-btn" onclick="toggleSection('newItemCollapseBody', 'newItemCollapseIcon')">
+                <div class="collapse-header-left">
+                    <span class="panel-tag">New Item Form</span>
+                    <span class="collapse-header-title">+ Add New Product</span>
+                </div>
+                <span id="newItemCollapseIcon" class="collapse-arrow-pill">▸ Expand</span>
+            </button>
+
+            <div id="newItemCollapseBody" class="collapse-body">
+                <p class="hint">Naya product, pehla pack size, details aur gallery photos ek saath jodein.</p>
+                <form method="post" enctype="multipart/form-data">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="add_product">
+                    <div class="form-row">
+                        <select name="category" required>
+                            <option value="">-- Select Category --</option>
+                            {% for cat in categories %}
+                                <option value="{{ cat.id }}">{{ cat.name }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="text" name="name" placeholder="Product Name (e.g. Shimla Mirch)" required>
+                    </div>
+                    <div class="form-row">
+                        <input type="text" name="label" placeholder="Pack (e.g. 500g)" required>
+                        <input type="number" name="price" placeholder="Selling Price (₹)" min="0" required>
+                        <input type="number" name="mrp" placeholder="MRP (₹ optional)" min="0">
+                    </div>
+                    <div class="form-row">
+                        <textarea name="details" placeholder="Product details (optional: freshness, origin, storage tips...)"></textarea>
+                    </div>
+                    <div class="form-row" style="align-items: flex-end;">
+                        <div style="flex:1; min-width:150px;">
+                            <span class="file-field-label">Main Cover Photo</span>
+                            <input type="file" name="image" accept="image/*" style="width:100%;">
+                        </div>
+                        <div style="flex:1; min-width:150px;">
+                            <span class="file-field-label">Gallery Photos (Multiple)</span>
+                            <input type="file" name="gallery_images" accept="image/*" multiple style="width:100%;">
+                        </div>
+                    </div>
+                    <div class="form-row" style="align-items: center; justify-content: space-between; margin-bottom: 0;">
+                        <label style="font-size:12px; display:flex; align-items:center; gap:5px;">
+                            <input type="checkbox" name="is_available" checked style="min-width:auto;"> In Stock
+                        </label>
+                        <button type="submit" class="btn btn-green">Add Product</button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -834,5 +1048,35 @@
     </div>
 
 </div>
+
+<script>
+function toggleSection(bodyId, iconId) {
+    const bodyEl = document.getElementById(bodyId);
+    const iconEl = document.getElementById(iconId);
+    if (!bodyEl) return;
+
+    const isOpen = bodyEl.classList.toggle('open');
+    if (iconEl) {
+        iconEl.textContent = isOpen ? '▾ Collapse' : '▸ Expand';
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+    const pairs = [
+        ['bannerCollapseBody', 'bannerCollapseIcon'],
+        ['categoryCollapseBody', 'categoryCollapseIcon'],
+        ['excelCollapseBody', 'excelCollapseIcon'],
+        ['newItemCollapseBody', 'newItemCollapseIcon'],
+    ];
+    pairs.forEach(function ([bodyId, iconId]) {
+        const bodyEl = document.getElementById(bodyId);
+        const iconEl = document.getElementById(iconId);
+        if (bodyEl && iconEl) {
+            iconEl.textContent = bodyEl.classList.contains('open') ? '▾ Collapse' : '▸ Expand';
+        }
+    });
+});
+</script>
+
 </body>
 </html>

@@ -1,9 +1,19 @@
 from datetime import date, timedelta
 from io import BytesIO
+import json
 import os
 import random
+import ssl
+import threading
 import time
+import urllib.parse
+import urllib.request
 from zoneinfo import ZoneInfo
+
+try:
+    import certifi
+except ImportError:
+    certifi = None
 
 import openpyxl
 from django.conf import settings
@@ -14,11 +24,12 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.contrib.auth.models import User
 from django.core.mail import send_mail
 from django.db.models import Count, Q
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.text import slugify
 
 from .models import (
     Category,
@@ -34,6 +45,11 @@ from .models import (
 
 FREE_DELIVERY_THRESHOLD = 99
 DEFAULT_DELIVERY_FEE = 15
+
+OTP_RESEND_COOLDOWN_SECONDS = 60
+OTP_MAX_REQUESTS_PER_WINDOW = 4
+OTP_REQUEST_WINDOW_SECONDS = 1200  # 20 minutes
+OTP_MAX_WRONG_ATTEMPTS = 5
 
 
 def _delete_file_if_unused(
@@ -94,44 +110,89 @@ def _calculate_delivery(item_total):
     return DEFAULT_DELIVERY_FEE, amount_short
 
 
-def _send_order_status_email(order, event_type='placed'):
+def _run_in_background(func, *args, **kwargs):
+    def _worker():
+        try:
+            func(*args, **kwargs)
+        except Exception:
+            pass
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+def _build_order_email_snapshot(order):
+    ist_now = timezone.now().astimezone(ZoneInfo('Asia/Kolkata'))
+    time_str = ist_now.strftime('%d %b %Y, %I:%M %p')
+    customer_name = (
+        order.full_name
+        or (order.user.first_name if order.user else '')
+        or 'Customer'
+    ).strip()
     recipient_email = (order.user.email if order.user and order.user.email else '').strip()
+
+    items_data = [
+        {
+            'product_name': it.product_name,
+            'variant_label': it.variant_label,
+            'qty': it.qty,
+            'subtotal': it.subtotal,
+        }
+        for it in order.items.all()
+    ]
+
+    return {
+        'order_id': order.id,
+        'status': order.status,
+        'customer_name': customer_name,
+        'mobile_no': order.mobile_no,
+        'address': order.address or '',
+        'item_total': order.item_total,
+        'delivery_fee': order.delivery_fee,
+        'total_amount': order.total_amount,
+        'recipient_email': recipient_email,
+        'time_str': time_str,
+        'items': items_data,
+    }
+
+
+def _send_order_status_email_from_snapshot(snap, event_type='placed'):
+    recipient_email = (snap.get('recipient_email') or '').strip()
     if not recipient_email:
         return False
 
-    customer_name = (order.full_name or (order.user.first_name if order.user else '') or 'Customer').strip()
+    customer_name = snap.get('customer_name') or 'Customer'
     safe_name = escape(customer_name)
-    safe_address = escape(order.address or '')
-    ist_now = timezone.now().astimezone(ZoneInfo('Asia/Kolkata'))
-    time_str = ist_now.strftime('%d %b %Y, %I:%M %p')
+    safe_address = escape(snap.get('address') or '')
+    time_str = snap.get('time_str') or ''
+    order_id = snap.get('order_id')
 
     status_meta = {
         'placed': {
-            'subject': f'QuickMart - Order #{order.id} Confirmed / Placed',
+            'subject': f'QuickMart - Order #{order_id} Confirmed / Placed',
             'badge_bg': '#16a34a',
             'badge_text': 'ORDER PLACED',
-            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> सफलतापूर्वक प्राप्त हो गया है!',
+            'headline': f'आपका ऑर्डर <strong>#{order_id}</strong> सफलतापूर्वक प्राप्त हो गया है!',
             'note': 'हमारी टीम आपके ऑर्डर की तैयारी कर रही है। जैसे ही स्थिति बदलेगी, आपको अपडेट मिल जाएगा।',
         },
         'Confirmed': {
-            'subject': f'QuickMart - Order #{order.id} Confirmed',
+            'subject': f'QuickMart - Order #{order_id} Confirmed',
             'badge_bg': '#2563eb',
             'badge_text': 'CONFIRMED',
-            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> कन्फर्म हो गया है।',
+            'headline': f'आपका ऑर्डर <strong>#{order_id}</strong> कन्फर्म हो गया है।',
             'note': 'आपका सामान पैक किया जा रहा है और जल्द ही डिस्पैच के लिए तैयार होगा।',
         },
         'Out for Delivery': {
-            'subject': f'QuickMart - Order #{order.id} Out for Delivery',
+            'subject': f'QuickMart - Order #{order_id} Out for Delivery',
             'badge_bg': '#d97706',
             'badge_text': 'OUT FOR DELIVERY',
-            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> डिलीवरी के लिए निकल चुका है!',
+            'headline': f'आपका ऑर्डर <strong>#{order_id}</strong> डिलीवरी के लिए निकल चुका है!',
             'note': 'कृपया अपना फ़ोन और पता उपलब्ध रखें ताकि डिलीवरी आसानी से हो सके।',
         },
         'Delivered': {
-            'subject': f'QuickMart - Order #{order.id} Delivered',
+            'subject': f'QuickMart - Order #{order_id} Delivered',
             'badge_bg': '#0c831f',
             'badge_text': 'DELIVERED',
-            'headline': f'आपका ऑर्डर <strong>#{order.id}</strong> सफलतापूर्वक डिलीवर हो गया है!',
+            'headline': f'आपका ऑर्डर <strong>#{order_id}</strong> सफलतापूर्वक डिलीवर हो गया है!',
             'note': 'QuickMart से खरीदारी करने के लिए धन्यवाद। ताज़ी सब्ज़ियों और ज़रूरी सामान के लिए फिर जुड़ें!',
         },
     }
@@ -140,31 +201,34 @@ def _send_order_status_email(order, event_type='placed'):
     if not meta:
         return False
 
-    order_items = list(order.items.all())
     item_lines_plain = []
     item_rows_html = []
-    for it in order_items:
-        item_lines_plain.append(f"- {it.product_name} ({it.variant_label}) x {it.qty} = ₹{it.subtotal}")
+    for it in snap.get('items', []):
+        item_lines_plain.append(
+            f"- {it['product_name']} ({it['variant_label']}) x {it['qty']} = ₹{it['subtotal']}"
+        )
         item_rows_html.append(
             f"<tr>"
             f"<td style='padding:6px 4px; border-bottom:1px solid #f1f5f9; font-size:13px; color:#111827;'>"
-            f"{escape(it.product_name)} <span style='color:#6b7280;'>({escape(it.variant_label)})</span> &times; {it.qty}"
+            f"{escape(it['product_name'])} <span style='color:#6b7280;'>({escape(it['variant_label'])})</span> &times; {it['qty']}"
             f"</td>"
             f"<td style='padding:6px 4px; border-bottom:1px solid #f1f5f9; font-size:13px; font-weight:700; color:#111827; text-align:right;'>"
-            f"₹{it.subtotal}"
+            f"₹{it['subtotal']}"
             f"</td>"
             f"</tr>"
         )
 
-    delivery_label = "FREE" if order.delivery_fee == 0 else f"₹{order.delivery_fee}"
+    delivery_fee = snap.get('delivery_fee', 0)
+    delivery_label = "FREE" if delivery_fee == 0 else f"₹{delivery_fee}"
+
     plain_message = (
         f"नमस्ते {customer_name},\n\n"
-        f"Order #{order.id} | Status: {order.status} ({meta['badge_text']})\n"
+        f"Order #{order_id} | Status: {snap.get('status')} ({meta['badge_text']})\n"
         f"Items:\n" + ("\n".join(item_lines_plain) if item_lines_plain else "Items summary attached in order.") + "\n\n"
-        f"Item Total: ₹{order.item_total}\n"
+        f"Item Total: ₹{snap.get('item_total')}\n"
         f"Delivery Fee: {delivery_label}\n"
-        f"Total Amount: ₹{order.total_amount}\n"
-        f"Address: {order.address}\n"
+        f"Total Amount: ₹{snap.get('total_amount')}\n"
+        f"Address: {snap.get('address')}\n"
         f"Updated at: {time_str}\n\n"
         f"धन्यवाद,\nQuickMart Team"
     )
@@ -186,7 +250,7 @@ def _send_order_status_email(order, event_type='placed'):
 
             <div style="text-align:center; margin-bottom:16px;">
                 <span style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:11px; font-weight:800; letter-spacing:0.8px; padding:5px 12px; border-radius:999px;">
-                    {meta['badge_text']} &bull; ORDER #{order.id}
+                    {meta['badge_text']} &bull; ORDER #{order_id}
                 </span>
             </div>
 
@@ -203,14 +267,14 @@ def _send_order_status_email(order, event_type='placed'):
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 12px; font-size:13px; color:#334155; margin-bottom:14px;">
                 <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
                     <span>Items Total:</span>
-                    <strong>₹{order.item_total}</strong>
+                    <strong>₹{snap.get('item_total')}</strong>
                 </div>
                 <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
                     <span>Delivery Fee:</span>
                     <strong>{delivery_label}</strong>
                 </div>
                 <div style="border-top:1px dashed #cbd5e1; padding-top:6px; font-size:14px; color:#0f172a;">
-                    <strong>Total Payable: ₹{order.total_amount}</strong>
+                    <strong>Total Payable: ₹{snap.get('total_amount')}</strong>
                 </div>
                 <div style="margin-top:8px; font-size:12px; color:#475569; line-height:1.4;">
                     <strong>Delivery Address:</strong> {safe_address}
@@ -243,8 +307,113 @@ def _send_order_status_email(order, event_type='placed'):
         return False
 
 
+def _send_admin_new_order_alert_from_snapshot(snap):
+    raw_recipients = getattr(settings, 'STORE_ALERT_EMAILS', None)
+    if isinstance(raw_recipients, (list, tuple, set)):
+        recipient_list = [str(e).strip() for e in raw_recipients if str(e).strip()]
+    elif isinstance(raw_recipients, str) and raw_recipients.strip():
+        recipient_list = [e.strip() for e in raw_recipients.split(',') if e.strip()]
+    else:
+        fallback = (
+            getattr(settings, 'STORE_ALERT_EMAIL', '')
+            or getattr(settings, 'GMAIL_USER', '')
+        ).strip()
+        recipient_list = [fallback] if fallback else []
+
+    if not recipient_list:
+        return False
+
+    items_summary = "\n".join(
+        f"- {it['product_name']} ({it['variant_label']}) x {it['qty']} = ₹{it['subtotal']}"
+        for it in snap.get('items', [])
+    )
+
+    order_id = snap.get('order_id')
+    subject = f"QuickMart Alert: New Order #{order_id} (₹{snap.get('total_amount')})"
+    message = (
+        f"Naya Order Prapt Hua Hai!\n\n"
+        f"Order ID: #{order_id}\n"
+        f"Customer: {snap.get('customer_name')} ({snap.get('mobile_no')})\n"
+        f"Total Amount: ₹{snap.get('total_amount')}\n"
+        f"Address: {snap.get('address')}\n"
+        f"Time: {snap.get('time_str')}\n\n"
+        f"Items:\n{items_summary}"
+    )
+
+    try:
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=recipient_list,
+            fail_silently=False,
+        )
+        return True
+    except Exception:
+        return False
+
+
+def _send_telegram_new_order_alert_from_snapshot(snap):
+    token = (getattr(settings, 'TELEGRAM_BOT_TOKEN', '') or '').strip()
+    chat_id = (getattr(settings, 'TELEGRAM_CHAT_ID', '') or '').strip()
+    if not token or not chat_id:
+        return False
+
+    items_summary = "\n".join(
+        f"• {it['product_name']} ({it['variant_label']}) x {it['qty']} = ₹{it['subtotal']}"
+        for it in snap.get('items', [])
+    )
+
+    text = (
+        f"🛒 QuickMart — Naya Order #{snap.get('order_id')}\n"
+        f"👤 Customer: {snap.get('customer_name')} ({snap.get('mobile_no')})\n"
+        f"💰 Total Amount: ₹{snap.get('total_amount')}\n"
+        f"📍 Address: {snap.get('address')}\n"
+        f"🕒 Time: {snap.get('time_str')}\n\n"
+        f"Items:\n{items_summary}"
+    )
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    payload = urllib.parse.urlencode({
+        'chat_id': chat_id,
+        'text': text,
+    }).encode('utf-8')
+
+    verify_ssl = getattr(settings, 'TELEGRAM_SSL_VERIFY', True)
+    if verify_ssl:
+        ssl_ctx = (
+            ssl.create_default_context(cafile=certifi.where())
+            if certifi is not None
+            else ssl.create_default_context()
+        )
+    else:
+        ssl_ctx = ssl._create_unverified_context()
+
+    try:
+        req = urllib.request.Request(url, data=payload, method='POST')
+        with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
+            data = json.loads(resp.read().decode('utf-8'))
+            return bool(data.get('ok'))
+    except Exception:
+        return False
+
+
+def _send_order_status_email(order, event_type='placed'):
+    return _send_order_status_email_from_snapshot(
+        _build_order_email_snapshot(order),
+        event_type=event_type,
+    )
+
+
+def _send_admin_new_order_alert(order):
+    return _send_admin_new_order_alert_from_snapshot(_build_order_email_snapshot(order))
+
+
 def _get_cart_summary(cart):
-    variants = ProductVariant.objects.select_related('product').filter(id__in=cart.keys())
+    variants = ProductVariant.objects.select_related('product').filter(
+        id__in=cart.keys(),
+        product__is_available=True,
+    )
     total_items = 0
     total_amount = 0
     total_savings = 0
@@ -269,6 +438,53 @@ def _get_cart_summary(cart):
         total_savings += saving
 
     return items, total_items, total_amount, total_savings
+
+
+def _validate_and_clean_cart(request):
+    cart = request.session.get('cart', {})
+    if not cart:
+        return [], 0, 0, 0, []
+
+    variants_map = {
+        str(v.id): v
+        for v in ProductVariant.objects.select_related('product').filter(id__in=cart.keys())
+    }
+
+    cleaned_cart = {}
+    removed_messages = []
+    changed = False
+
+    for vid, raw_qty in list(cart.items()):
+        try:
+            qty = int(raw_qty)
+        except (TypeError, ValueError):
+            changed = True
+            continue
+
+        if qty <= 0:
+            changed = True
+            continue
+
+        variant = variants_map.get(str(vid))
+        if not variant:
+            removed_messages.append("Ek selected pack ab catalog mein uplabdh nahi hai (cart se hataya gaya).")
+            changed = True
+            continue
+
+        if not variant.product.is_available:
+            removed_messages.append(
+                f"'{variant.product.name} ({variant.label})' abhi Out of Stock ho gaya hai (cart se hataya gaya)."
+            )
+            changed = True
+            continue
+
+        cleaned_cart[str(vid)] = qty
+
+    if changed:
+        request.session['cart'] = cleaned_cart
+
+    items, total_items, total_amount, total_savings = _get_cart_summary(cleaned_cart)
+    return items, total_items, total_amount, total_savings, removed_messages
 
 
 def store_home(request, category_slug=None):
@@ -344,6 +560,13 @@ def update_cart(request, variant_id, action):
     vid = str(variant_id)
 
     if action == 'add':
+        variant = ProductVariant.objects.select_related('product').filter(id=variant_id).first()
+        if not variant or not variant.product.is_available:
+            if vid in cart:
+                del cart[vid]
+                request.session['cart'] = cart
+            messages.error(request, 'Yeh item abhi Out of Stock hai.')
+            return redirect(request.META.get('HTTP_REFERER', 'store_home'))
         cart[vid] = cart.get(vid, 0) + 1
     elif action == 'remove':
         if vid in cart:
@@ -427,7 +650,32 @@ def forgot_password_view(request):
     if request.user.is_authenticated:
         return redirect('store_home')
 
+    now = time.time()
+    req_history = [
+        ts for ts in request.session.get('otp_request_timestamps', [])
+        if (now - ts) < OTP_REQUEST_WINDOW_SECONDS
+    ]
+    request.session['otp_request_timestamps'] = req_history
+
+    existing_otp = request.session.get('reset_otp_data') or {}
+    last_sent_at = existing_otp.get('last_sent_at', 0)
+
     if request.method == 'POST':
+        if len(req_history) >= OTP_MAX_REQUESTS_PER_WINDOW:
+            messages.error(
+                request,
+                'Aapne kuch hi samay mein bahut zyada OTP request kar li hain. Kripya 20 minute baad try karein.'
+            )
+            return render(request, 'store/forgot_password.html')
+
+        if last_sent_at and (now - last_sent_at) < OTP_RESEND_COOLDOWN_SECONDS:
+            wait_sec = int(OTP_RESEND_COOLDOWN_SECONDS - (now - last_sent_at)) + 1
+            messages.error(
+                request,
+                f'Kripya naya OTP maangne se pehle {wait_sec} second aur intezar karein.'
+            )
+            return render(request, 'store/forgot_password.html')
+
         email = request.POST.get('email', '').strip().lower()
         user = User.objects.filter(email__iexact=email).first()
 
@@ -440,7 +688,9 @@ def forgot_password_view(request):
             'user_id': user.id,
             'email': user.email,
             'otp': otp,
-            'expires_at': time.time() + 600,
+            'expires_at': now + 600,
+            'last_sent_at': now,
+            'wrong_attempts': 0,
         }
 
         profile = CustomerProfile.objects.filter(user=user).first()
@@ -502,6 +752,8 @@ def forgot_password_view(request):
                 fail_silently=False,
                 html_message=html_message,
             )
+            req_history.append(now)
+            request.session['otp_request_timestamps'] = req_history
             messages.success(request, f'OTP aapki Gmail ID ({user.email}) par bhej diya gaya hai.')
             return redirect('verify_reset_otp')
         except Exception as e:
@@ -530,7 +782,19 @@ def verify_reset_otp_view(request):
             return redirect('forgot_password')
 
         if entered_otp != otp_data.get('otp'):
-            messages.error(request, 'Galat OTP darj kiya gaya hai.')
+            wrong_count = int(otp_data.get('wrong_attempts', 0)) + 1
+            if wrong_count >= OTP_MAX_WRONG_ATTEMPTS:
+                del request.session['reset_otp_data']
+                messages.error(
+                    request,
+                    'Aapne 5 baar galat OTP daala hai. Suraksha ke liye yeh OTP lock kar diya gaya hai—naya OTP mangwayein.'
+                )
+                return redirect('forgot_password')
+
+            otp_data['wrong_attempts'] = wrong_count
+            request.session['reset_otp_data'] = otp_data
+            left = OTP_MAX_WRONG_ATTEMPTS - wrong_count
+            messages.error(request, f'Galat OTP darj kiya gaya hai. ({left} koshish baaki hain)')
             return render(request, 'store/verify_reset_otp.html', {'email': otp_data.get('email')})
 
         if len(new_password) < 4:
@@ -546,6 +810,7 @@ def verify_reset_otp_view(request):
         user.save()
 
         del request.session['reset_otp_data']
+        request.session.pop('otp_request_timestamps', None)
         messages.success(request, 'Password successfully reset ho gaya! Ab naye password se Login karein.')
         return redirect('login')
 
@@ -553,8 +818,9 @@ def verify_reset_otp_view(request):
 
 
 def cart_detail(request):
-    cart = request.session.get('cart', {})
-    items, total_items, item_total, total_savings = _get_cart_summary(cart)
+    items, total_items, item_total, total_savings, removed_messages = _validate_and_clean_cart(request)
+    for msg in removed_messages:
+        messages.error(request, msg)
 
     delivery_fee, amount_for_free_delivery = _calculate_delivery(item_total)
     grand_total = item_total + delivery_fee
@@ -582,8 +848,12 @@ def place_order(request):
     if request.method != 'POST':
         return redirect('cart_detail')
 
-    cart = request.session.get('cart', {})
-    items, total_items, item_total, _ = _get_cart_summary(cart)
+    items, total_items, item_total, _, removed_messages = _validate_and_clean_cart(request)
+    if removed_messages:
+        for msg in removed_messages:
+            messages.error(request, msg)
+        messages.error(request, 'Cart update ho gaya hai. Kripya available items ke saath dobara order confirm karein.')
+        return redirect('cart_detail')
 
     if not items:
         messages.error(request, 'Aapka cart khaali hai.')
@@ -630,10 +900,10 @@ def place_order(request):
     profile.address = address
     profile.save()
 
-    try:
-        _send_order_status_email(order, event_type='placed')
-    except Exception:
-        pass
+    order_snap = _build_order_email_snapshot(order)
+    _run_in_background(_send_order_status_email_from_snapshot, order_snap, event_type='placed')
+    _run_in_background(_send_admin_new_order_alert_from_snapshot, order_snap)
+    _run_in_background(_send_telegram_new_order_alert_from_snapshot, order_snap)
 
     request.session['cart'] = {}
     return render(request, 'store/order_success.html', {'order': order})
@@ -783,10 +1053,8 @@ def update_order_schedule(request, order_id):
     order.save()
 
     if previous_status != order.status and order.status in {'Confirmed', 'Out for Delivery', 'Delivered'}:
-        try:
-            _send_order_status_email(order, event_type=order.status)
-        except Exception:
-            pass
+        order_snap = _build_order_email_snapshot(order)
+        _run_in_background(_send_order_status_email_from_snapshot, order_snap, event_type=order.status)
 
     messages.success(request, f"Order #{order.id} update ho gaya ({order.status}).")
 
@@ -837,10 +1105,8 @@ def delivery_update_status(request, order_id):
         order.status = new_status
         order.save()
         if previous_status != order.status:
-            try:
-                _send_order_status_email(order, event_type=new_status)
-            except Exception:
-                pass
+            order_snap = _build_order_email_snapshot(order)
+            _run_in_background(_send_order_status_email_from_snapshot, order_snap, event_type=new_status)
         if new_status == 'Delivered':
             messages.success(request, f"Order #{order.id} Delivered mark ho gaya!")
         else:
@@ -941,6 +1207,107 @@ def product_manager_dashboard(request):
             banner.delete()
             _delete_file_if_unused(old_name, old_storage, exclude_banner_id=banner_id)
             messages.success(request, f"Banner '{display_label}' delete kar diya gaya.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'add_category':
+            name = (request.POST.get('name') or '').strip()
+            raw_slug = (request.POST.get('slug') or '').strip()
+            sort_raw = (request.POST.get('sort_order') or '').strip()
+            image = request.FILES.get('image')
+
+            if not name:
+                messages.error(request, "Category ka naam bharna zaroori hai.")
+                return redirect('product_manager_dashboard')
+
+            base_slug = slugify(raw_slug) if raw_slug else slugify(name)
+            if not base_slug:
+                base_slug = f"category-{Category.objects.count() + 1}"
+
+            if Category.objects.filter(name__iexact=name).exists():
+                messages.error(request, f"Category '{name}' pehle se maujood hai.")
+                return redirect('product_manager_dashboard')
+
+            if Category.objects.filter(slug__iexact=base_slug).exists():
+                messages.error(request, f"Slug '{base_slug}' pehle se istemal ho raha hai. Alag slug dein.")
+                return redirect('product_manager_dashboard')
+
+            sort_order = int(sort_raw) if sort_raw.isdigit() else Category.objects.count()
+            Category.objects.create(
+                name=name,
+                slug=base_slug,
+                image=image,
+                sort_order=sort_order,
+            )
+            messages.success(request, f"Category '{name}' add ho gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'update_category':
+            cat = get_object_or_404(Category, id=request.POST.get('category_id'))
+            name = (request.POST.get('name') or '').strip()
+            raw_slug = (request.POST.get('slug') or '').strip()
+            sort_raw = (request.POST.get('sort_order') or '').strip()
+            new_image = request.FILES.get('image')
+
+            if not name:
+                messages.error(request, "Category ka naam khaali nahi ho sakta.")
+                return redirect('product_manager_dashboard')
+
+            new_slug = slugify(raw_slug) if raw_slug else (cat.slug or slugify(name))
+            if not new_slug:
+                new_slug = f"category-{cat.id}"
+
+            if Category.objects.filter(name__iexact=name).exclude(id=cat.id).exists():
+                messages.error(request, f"'{name}' naam ki doosri category pehle se hai.")
+                return redirect('product_manager_dashboard')
+
+            if Category.objects.filter(slug__iexact=new_slug).exclude(id=cat.id).exists():
+                messages.error(request, f"Slug '{new_slug}' pehle se kisi aur category mein hai.")
+                return redirect('product_manager_dashboard')
+
+            cat.name = name
+            cat.slug = new_slug
+            if sort_raw.isdigit():
+                cat.sort_order = int(sort_raw)
+
+            update_fields = ['name', 'slug', 'sort_order']
+            if new_image:
+                old_name = cat.image.name if cat.image else ''
+                old_storage = cat.image.storage if cat.image else None
+                cat.image = new_image
+                update_fields.append('image')
+                cat.save(update_fields=update_fields)
+                if old_name and old_name != cat.image.name:
+                    try:
+                        if old_storage and old_storage.exists(old_name):
+                            old_storage.delete(old_name)
+                    except Exception:
+                        pass
+            else:
+                cat.save(update_fields=update_fields)
+
+            messages.success(request, f"Category '{cat.name}' update ho gayi.")
+            return redirect('product_manager_dashboard')
+
+        elif action == 'delete_category':
+            cat = get_object_or_404(Category, id=request.POST.get('category_id'))
+            if cat.products.exists():
+                messages.error(
+                    request,
+                    f"Category '{cat.name}' mein {cat.products.count()} product(s) hain. Pehle un products ko kisi aur category mein move ya delete karein."
+                )
+                return redirect('product_manager_dashboard')
+
+            old_name = cat.image.name if cat.image else ''
+            old_storage = cat.image.storage if cat.image else None
+            cat_name = cat.name
+            cat.delete()
+            if old_name:
+                try:
+                    if old_storage and old_storage.exists(old_name):
+                        old_storage.delete(old_name)
+                except Exception:
+                    pass
+            messages.success(request, f"Category '{cat_name}' delete kar di gayi.")
             return redirect('product_manager_dashboard')
 
         elif action == 'add_product':
@@ -1074,6 +1441,9 @@ def product_manager_dashboard(request):
             return redirect('product_manager_dashboard')
 
     categories = Category.objects.all()
+    categories_with_counts = list(
+        Category.objects.annotate(product_count=Count('products', distinct=True)).order_by('sort_order', 'id')
+    )
     products = (
         Product.objects.select_related('category')
         .prefetch_related('variants', 'gallery_images')
@@ -1118,6 +1488,7 @@ def product_manager_dashboard(request):
 
     return render(request, 'store/product_manager.html', {
         'categories': categories,
+        'categories_with_counts': categories_with_counts,
         'products': products,
         'stats': stats,
         'out_of_stock_products': out_of_stock_products,
@@ -1315,8 +1686,8 @@ def product_detail(request, product_id):
     product = get_object_or_404(
         Product.objects.select_related('category').prefetch_related('variants', 'gallery_images'),
         id=product_id,
-        is_available=True,
     )
+    is_out_of_stock = not product.is_available
     variant_list = list(product.variants.all())
     has_pack_param = 'pack' in request.GET
     selected_pack_id = request.GET.get('pack', '').strip()
@@ -1348,6 +1719,7 @@ def product_detail(request, product_id):
 
     return render(request, 'store/product_detail.html', {
         'product': product,
+        'is_out_of_stock': is_out_of_stock,
         'variants': variant_list,
         'active_variant': active_variant,
         'gallery_urls': gallery_urls,
@@ -1431,3 +1803,19 @@ def profile_view(request):
         return redirect('customer_profile')
 
     return render(request, 'store/profile.html', {'profile': profile})
+
+
+@user_passes_test(_is_staff_user, login_url='login')
+def orders_check_new(request):
+    latest_order = Order.objects.order_by('-id').first()
+    all_orders = Order.objects.all()
+
+    data = {
+        'latest_order_id': latest_order.id if latest_order else 0,
+        'latest_customer': latest_order.full_name if latest_order else '',
+        'latest_mobile': latest_order.mobile_no if latest_order else '',
+        'latest_amount': latest_order.total_amount if latest_order else 0,
+        'all_count': all_orders.count(),
+        'pending_count': all_orders.filter(status='Pending').count(),
+    }
+    return JsonResponse(data)
