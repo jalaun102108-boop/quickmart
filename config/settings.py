@@ -16,17 +16,31 @@ from pathlib import Path
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Load environment variables from root .env file if present
+env_path = BASE_DIR / '.env'
+if env_path.is_file():
+    for raw_line in env_path.read_text(encoding='utf-8').splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        key, val = line.split('=', 1)
+        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-+jer@&u3vg9z@4hk72(q*4&(rbuxu2xe&lnq()vrkg8vu%ys^)'
+SECRET_KEY = os.environ.get(
+    'DJANGO_SECRET_KEY',
+    'django-insecure-local-dev-fallback-key-change-in-env',
+)
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.environ.get('DJANGO_DEBUG', 'True').lower() in ('1', 'true', 'yes')
 
-ALLOWED_HOSTS = ['*']
+raw_hosts = os.environ.get('DJANGO_ALLOWED_HOSTS', '*').strip()
+ALLOWED_HOSTS = [h.strip() for h in raw_hosts.split(',') if h.strip()] or ['*']
 
 
 # Application definition
@@ -121,12 +135,44 @@ STATIC_URL = 'static/'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
+# Cloudflare R2 / S3 Persistent Media Storage
+USE_CLOUD_MEDIA = os.environ.get('USE_CLOUD_MEDIA', 'False').lower() in ('1', 'true', 'yes')
+
+if USE_CLOUD_MEDIA:
+    if 'storages' not in INSTALLED_APPS:
+        INSTALLED_APPS.append('storages')
+
+    AWS_ACCESS_KEY_ID = os.environ.get('AWS_ACCESS_KEY_ID', '')
+    AWS_SECRET_ACCESS_KEY = os.environ.get('AWS_SECRET_ACCESS_KEY', '')
+    AWS_STORAGE_BUCKET_NAME = os.environ.get('AWS_STORAGE_BUCKET_NAME', '')
+    AWS_S3_ENDPOINT_URL = os.environ.get('AWS_S3_ENDPOINT_URL', '')
+    AWS_S3_REGION_NAME = os.environ.get('AWS_S3_REGION_NAME', 'auto')
+    AWS_S3_CUSTOM_DOMAIN = os.environ.get('AWS_S3_CUSTOM_DOMAIN', '')
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = False
+
+    STORAGES = {
+        'default': {
+            'BACKEND': 'storages.backends.s3.S3Storage',
+        },
+        'staticfiles': {
+            'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+        },
+    }
+
+    if AWS_S3_CUSTOM_DOMAIN:
+        clean_domain = AWS_S3_CUSTOM_DOMAIN.replace('https://', '').replace('http://', '').strip('/')
+        MEDIA_URL = f"https://{clean_domain}/"
+    elif AWS_S3_ENDPOINT_URL and AWS_STORAGE_BUCKET_NAME:
+        clean_ep = AWS_S3_ENDPOINT_URL.rstrip('/')
+        MEDIA_URL = f"{clean_ep}/{AWS_STORAGE_BUCKET_NAME}/"
+
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-GMAIL_USER = os.environ.get('GMAIL_USER', 'yourotp6@gmail.com')
-GMAIL_APP_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', 'fgsjfsxxmgouvivm')
+GMAIL_USER = os.environ.get('GMAIL_USER', '')
+GMAIL_APP_PASSWORD = os.environ.get('GMAIL_APP_PASSWORD', '')
 
 MAILERS = {
     'default': {
@@ -142,13 +188,13 @@ MAILERS = {
     },
 }
 
-DEFAULT_FROM_EMAIL = f'QuickMart <{GMAIL_USER}>'
-STORE_ALERT_EMAILS = [
-    'ycartcart@gmail.com',
-    'yourotp6@gmail.com',
-    'amit_kulshrestha@emri.in',
-]
+DEFAULT_FROM_EMAIL = f'QuickMart <{GMAIL_USER}>' if GMAIL_USER else 'QuickMart <noreply@quickmart.local>'
+
+raw_alert_emails = os.environ.get('STORE_ALERT_EMAILS', '').strip()
+STORE_ALERT_EMAILS = [e.strip() for e in raw_alert_emails.split(',') if e.strip()]
 
 
-TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '9186059179:AAG6sGe2vfLf-JFJ9rQjWVWo9IShCyxXBoc')
-TELEGRAM_CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '570517036')
+# Telegram Order Alerts
+TELEGRAM_BOT_TOKEN = os.environ.get('TELEGRAM_BOT_TOKEN', '')
+TELEGRAM_CHAT_ID = os.environ.get('TELEGRAM_CHAT_ID', '')
+TELEGRAM_SSL_VERIFY = os.environ.get('TELEGRAM_SSL_VERIFY', 'True').lower() in ('1', 'true', 'yes')

@@ -67,10 +67,27 @@
             font-size: 13px; font-weight: bold; cursor: pointer; text-decoration: none; display: inline-block;
         }
         .btn-green:hover { background: #096818; }
+        .btn-export {
+            background: #eff6ff; color: #1d4ed8; border: 1px solid #93c5fd; padding: 8px 13px; border-radius: 8px;
+            font-size: 13px; font-weight: bold; text-decoration: none; display: inline-block;
+        }
+        .btn-export:hover { background: #1d4ed8; color: #fff; }
         .btn-light {
             background: #f3f4f6; color: #374151; border: 1px solid #d1d5db; padding: 8px 12px; border-radius: 8px;
             font-size: 13px; font-weight: bold; text-decoration: none; display: inline-block;
         }
+
+        .summary-strip {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; padding-top: 12px;
+            border-top: 1px dashed #e5e7eb;
+        }
+        @media (max-width: 720px) { .summary-strip { grid-template-columns: 1fr; } }
+        .sum-box {
+            background: #f9fafb; border: 1px solid #e5e7eb; border-radius: 10px; padding: 10px 12px;
+        }
+        .sum-label { font-size: 11px; font-weight: bold; color: #6b7280; text-transform: uppercase; }
+        .sum-val { font-size: 15px; font-weight: bold; color: #111827; margin-top: 3px; }
+        .sum-sub { font-size: 11.5px; color: #4b5563; margin-top: 2px; }
 
         .grid { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; align-items: start; }
         @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
@@ -173,7 +190,30 @@
             <input id="finalDateInput" type="hidden" name="date" value="{{ date_filter }}">
             <button type="submit" class="btn-green">Apply Filter</button>
             <a href="{% url 'orders_dashboard' %}" class="btn-light">Reset</a>
+            <a href="{% url 'export_orders_excel' %}?status={{ status_filter|urlencode }}&date={{ date_filter|urlencode }}&q={{ search_query|urlencode }}" class="btn-export">
+                📥 Export Excel
+            </a>
         </form>
+
+        {% if summary %}
+            <div class="summary-strip">
+                <div class="sum-box">
+                    <div class="sum-label">Filtered Orders</div>
+                    <div class="sum-val">{{ summary.filtered_count }} Orders</div>
+                    <div class="sum-sub">Active (Non-Cancelled): {{ summary.active_count }}</div>
+                </div>
+                <div class="sum-box">
+                    <div class="sum-label">Active Order Value</div>
+                    <div class="sum-val">₹{{ summary.active_amount }}</div>
+                    <div class="sum-sub">Excludes Cancelled orders</div>
+                </div>
+                <div class="sum-box">
+                    <div class="sum-label">Delivered Settlement</div>
+                    <div class="sum-val">₹{{ summary.delivered_amount }}</div>
+                    <div class="sum-sub">{{ summary.delivered_count }} Delivered orders</div>
+                </div>
+            </div>
+        {% endif %}
     </div>
 
     <div class="grid">

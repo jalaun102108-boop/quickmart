@@ -27,4 +27,6 @@ urlpatterns = [
     path('reorder/<int:order_id>/', views.reorder_view, name='reorder_order'),
     path('profile/', views.profile_view, name='customer_profile'),
     path('dashboard/orders/check-new/', views.orders_check_new, name='orders_check_new'),
+    path('dashboard/orders/export/', views.export_orders_excel, name='export_orders_excel'),
+
 ]

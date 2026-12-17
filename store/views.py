@@ -940,12 +940,10 @@ def _is_staff_user(user):
     return user.is_active and user.is_staff
 
 
-@user_passes_test(_is_staff_user, login_url='login')
-def orders_dashboard(request):
+def _get_filtered_orders_queryset(request):
     status_filter = request.GET.get('status', '').strip()
     date_filter = request.GET.get('date', '').strip()
     search_query = request.GET.get('q', '').strip()
-    selected_id = request.GET.get('order_id', '').strip()
 
     orders_qs = (
         Order.objects.select_related('delivery_partner')
@@ -975,7 +973,18 @@ def orders_dashboard(request):
             q_obj |= Q(id=int(clean_id))
         orders_qs = orders_qs.filter(q_obj)
 
-    orders_list = list(orders_qs)
+    return orders_qs
+
+
+@user_passes_test(_is_staff_user, login_url='login')
+def orders_dashboard(request):
+    status_filter = request.GET.get('status', '').strip()
+    date_filter = request.GET.get('date', '').strip()
+    search_query = request.GET.get('q', '').strip()
+    selected_id = request.GET.get('order_id', '').strip()
+
+    today = date.today()
+    orders_list = list(_get_filtered_orders_queryset(request))
 
     selected_order = None
     if selected_id.isdigit():
@@ -1002,6 +1011,16 @@ def orders_dashboard(request):
         'cancelled': all_orders.filter(status='Cancelled').count(),
     }
 
+    non_cancelled = [o for o in orders_list if o.status != 'Cancelled']
+    delivered_orders = [o for o in orders_list if o.status == 'Delivered']
+    summary = {
+        'filtered_count': len(orders_list),
+        'active_count': len(non_cancelled),
+        'delivered_count': len(delivered_orders),
+        'active_amount': sum(o.total_amount for o in non_cancelled),
+        'delivered_amount': sum(o.total_amount for o in delivered_orders),
+    }
+
     context = {
         'orders': orders_list,
         'selected_order': selected_order,
@@ -1012,9 +1031,99 @@ def orders_dashboard(request):
         'today_str': today.isoformat(),
         'tomorrow_str': (today + timedelta(days=1)).isoformat(),
         'counts': counts,
+        'summary': summary,
         'status_choices': [c[0] for c in Order.STATUS_CHOICES],
     }
     return render(request, 'store/orders_dashboard.html', context)
+
+
+@user_passes_test(_is_staff_user, login_url='login')
+def export_orders_excel(request):
+    orders_list = list(_get_filtered_orders_queryset(request))
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Orders Summary"
+
+    headers = [
+        'Order ID',
+        'Created At (IST)',
+        'Status',
+        'Delivery Date',
+        'Delivery Time',
+        'Delivery Partner',
+        'Customer Name',
+        'Mobile No',
+        'Address',
+        'Product Name',
+        'Pack Label',
+        'Qty',
+        'Unit Price (₹)',
+        'Item Subtotal (₹)',
+        'Order Total (₹)',
+    ]
+    ws.append(headers)
+
+    ist_tz = ZoneInfo('Asia/Kolkata')
+    for order in orders_list:
+        created_ist = timezone.localtime(order.created_at, ist_tz).strftime('%d-%b-%Y %I:%M %p')
+        partner_name = (
+            order.delivery_partner.get_full_name()
+            or order.delivery_partner.username
+            if order.delivery_partner
+            else 'Unassigned'
+        )
+        items = list(order.items.all())
+
+        if items:
+            for idx, it in enumerate(items):
+                ws.append([
+                    order.id,
+                    created_ist,
+                    order.status,
+                    order.delivery_date.isoformat() if order.delivery_date else '',
+                    order.delivery_time or '',
+                    partner_name,
+                    order.full_name,
+                    order.mobile_no,
+                    order.address,
+                    it.product_name,
+                    it.variant_label,
+                    it.qty,
+                    it.unit_price,
+                    it.subtotal,
+                    order.total_amount if idx == 0 else '',
+                ])
+        else:
+            ws.append([
+                order.id,
+                created_ist,
+                order.status,
+                order.delivery_date.isoformat() if order.delivery_date else '',
+                order.delivery_time or '',
+                partner_name,
+                order.full_name,
+                order.mobile_no,
+                order.address,
+                '',
+                '',
+                0,
+                0,
+                0,
+                order.total_amount,
+            ])
+
+    buffer = BytesIO()
+    wb.save(buffer)
+    buffer.seek(0)
+
+    filename = f"quickmart_orders_{date.today().isoformat()}.xlsx"
+    response = HttpResponse(
+        buffer.getvalue(),
+        content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    )
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
 
 
 @user_passes_test(_is_staff_user, login_url='login')
