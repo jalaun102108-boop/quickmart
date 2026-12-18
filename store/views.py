@@ -114,8 +114,8 @@ def _run_in_background(func, *args, **kwargs):
     def _worker():
         try:
             func(*args, **kwargs)
-        except Exception:
-            pass
+        except Exception as e:
+            print(f"BG ERROR ({func.__name__}): {e}", flush=True)
 
     threading.Thread(target=_worker, daemon=True).start()
 
@@ -303,7 +303,8 @@ def _send_order_status_email_from_snapshot(snap, event_type='placed'):
             html_message=html_message,
         )
         return True
-    except Exception:
+    except Exception as e:
+        print(f"CUSTOMER EMAIL ERROR: {e}", flush=True)
         return False
 
 
@@ -349,7 +350,8 @@ def _send_admin_new_order_alert_from_snapshot(snap):
             fail_silently=False,
         )
         return True
-    except Exception:
+    except Exception as e:
+        print(f"ADMIN EMAIL ERROR: {e}", flush=True)
         return False
 
 
@@ -394,7 +396,8 @@ def _send_telegram_new_order_alert_from_snapshot(snap):
         with urllib.request.urlopen(req, timeout=10, context=ssl_ctx) as resp:
             data = json.loads(resp.read().decode('utf-8'))
             return bool(data.get('ok'))
-    except Exception:
+    except Exception as e:
+        print(f"TELEGRAM ERROR: {e}", flush=True)
         return False
 
 
