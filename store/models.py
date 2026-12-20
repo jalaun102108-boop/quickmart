@@ -170,6 +170,12 @@ class StoreSetting(models.Model):
         validators=[MinValueValidator(1), MaxValueValidator(60)],
         help_text="Kitne second baad agla banner badle (1 se 60 second)."
     )
+    all_category_image = models.ImageField(
+        upload_to='categories/',
+        blank=True,
+        null=True,
+        help_text="Optional: sidebar mein 'All' category ke liye icon/photo."
+    )
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
@@ -234,3 +240,14 @@ def cleanup_banner_image_on_delete(sender, instance, **kwargs):
         file_name = instance.image.name
         if not PromoBanner.objects.filter(image=file_name).exists():
             instance.image.delete(save=False)
+
+
+@receiver(post_delete, sender=StoreSetting)
+def cleanup_store_setting_image_on_delete(sender, instance, **kwargs):
+    if instance.all_category_image and instance.all_category_image.name:
+        file_name = instance.all_category_image.name
+        if (
+            not StoreSetting.objects.filter(all_category_image=file_name).exists()
+            and not Category.objects.filter(image=file_name).exists()
+        ):
+            instance.all_category_image.delete(save=False)

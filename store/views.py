@@ -554,6 +554,7 @@ def store_home(request, category_slug=None):
         'customer_first_name': customer_first_name,
         'promo_banners': promo_banners,
         'banner_interval_ms': banner_interval_seconds * 1000,
+        'store_setting': store_setting,
     }
     return render(request, 'store/home.html', context)
 

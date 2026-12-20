@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
 from django.utils import timezone
+from django.utils.html import format_html
 from .models import (
     Category,
     CustomerProfile,
@@ -112,8 +113,25 @@ class OrderAdmin(admin.ModelAdmin):
 
 @admin.register(StoreSetting)
 class StoreSettingAdmin(admin.ModelAdmin):
-    list_display = ('id', 'show_promo_strip', 'banner_interval_seconds', 'updated_at')
+    list_display = (
+        'id',
+        'all_category_preview',
+        'show_promo_strip',
+        'banner_interval_seconds',
+        'updated_at',
+    )
     list_editable = ('show_promo_strip', 'banner_interval_seconds')
+    fields = ('show_promo_strip', 'banner_interval_seconds', 'all_category_image')
+
+    def all_category_preview(self, obj):
+        if obj and getattr(obj, 'all_category_image', None):
+            return format_html(
+                '<img src="{}" style="height:36px;width:36px;object-fit:contain;border-radius:6px;background:#fff;border:1px solid #e5e7eb;" />',
+                obj.all_category_image.url,
+            )
+        return '—'
+
+    all_category_preview.short_description = 'All Icon'
 
 
 @admin.register(PromoBanner)

@@ -820,7 +820,11 @@
     <aside class="cat-sidebar">
         <a href="{% url 'store_home' %}" class="cat-item {% if not selected_category %}active{% endif %}">
             <div class="cat-thumb">
-                <span class="cat-fallback">All</span>
+                {% if store_setting and store_setting.all_category_image %}
+                    <img src="{{ store_setting.all_category_image.url }}" alt="All Categories">
+                {% else %}
+                    <span class="cat-fallback">All</span>
+                {% endif %}
             </div>
             <span class="cat-label">All</span>
         </a>
