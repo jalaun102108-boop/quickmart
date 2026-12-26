@@ -592,9 +592,14 @@ def signup_view(request):
         mobile_no = request.POST.get('mobile_no', '').strip()
         email = request.POST.get('email', '').strip().lower()
         password = request.POST.get('password', '').strip()
+        confirm_password = request.POST.get('confirm_password', '').strip()
 
-        if not full_name or not mobile_no or not password:
-            messages.error(request, 'Sabhi fields (Name, Mobile, Password) bharna zaroori hai.')
+        if not full_name or not mobile_no or not password or not confirm_password:
+            messages.error(request, 'Sabhi fields (Name, Mobile, Password, Re-password) bharna zaroori hai.')
+            return render(request, 'store/signup.html')
+
+        if password != confirm_password:
+            messages.error(request, 'Password aur Re-enter Password match nahi kar rahe hain.')
             return render(request, 'store/signup.html')
 
         if CustomerProfile.objects.filter(mobile_no=mobile_no).exists() or User.objects.filter(username=mobile_no).exists():
@@ -621,7 +626,6 @@ def signup_view(request):
         return redirect('store_home')
 
     return render(request, 'store/signup.html')
-
 
 def login_view(request):
     if request.user.is_authenticated:

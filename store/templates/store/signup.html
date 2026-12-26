@@ -35,17 +35,18 @@
         <form method="post">
             {% csrf_token %}
             <div class="form-group">
-                <label>Full Name</label>
-                <input type="text" name="full_name" placeholder="Apna poora naam likhein" required>
+                <label for="id_full_name">Full Name</label>
+                <input type="text" name="full_name" id="id_full_name" placeholder="Apna poora naam likhein" required>
             </div>
             <div class="form-group">
-                <label>Mobile Number</label>
+                <label for="id_mobile_no">Mobile Number</label>
                 <div class="phone-wrap">
                     <span class="prefix">+91</span>
                     <input
                         type="text"
                         inputmode="numeric"
                         name="mobile_no"
+                        id="id_mobile_no"
                         maxlength="10"
                         pattern="[0-9]{10}"
                         placeholder="10-digit mobile number"
@@ -54,12 +55,16 @@
                 </div>
             </div>
             <div class="form-group">
-                <label>Gmail / Email ID</label>
-                <input type="email" name="email" placeholder="example@gmail.com">
+                <label for="id_email">Gmail / Email ID</label>
+                <input type="email" name="email" id="id_email" placeholder="example@gmail.com">
             </div>
             <div class="form-group">
-                <label>Password</label>
-                <input type="password" name="password" placeholder="Password banayein" required>
+                <label for="id_password">Password</label>
+                <input type="password" name="password" id="id_password" placeholder="Password banayein" required>
+            </div>
+            <div class="form-group">
+                <label for="id_confirm_password">Re-enter Password</label>
+                <input type="password" name="confirm_password" id="id_confirm_password" placeholder="Password dobara likhein" required>
             </div>
             <button type="submit" class="btn">Sign Up</button>
         </form>
