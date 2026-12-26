@@ -957,6 +957,40 @@
 
 <script>
 (function () {
+    const SCROLL_KEY = 'qm_home_scroll_' + window.location.pathname;
+    if ('scrollRestoration' in history) {
+        history.scrollRestoration = 'manual';
+    }
+
+    function saveScrollPos() {
+        try {
+            sessionStorage.setItem(SCROLL_KEY, String(window.scrollY || window.pageYOffset || 0));
+        } catch (err) {}
+    }
+
+    document.addEventListener('click', function (e) {
+        const link = e.target.closest('a.v-chip, a.add-btn, .qty-stepper a');
+        if (link) {
+            saveScrollPos();
+        }
+    });
+
+    window.addEventListener('beforeunload', saveScrollPos);
+
+    function restoreScrollPos() {
+        try {
+            const savedY = sessionStorage.getItem(SCROLL_KEY);
+            if (savedY !== null) {
+                sessionStorage.removeItem(SCROLL_KEY);
+                const y = Number(savedY) || 0;
+                window.scrollTo(0, y);
+                requestAnimationFrame(function () {
+                    window.scrollTo(0, y);
+                });
+            }
+        } catch (err) {}
+    }
+
     const accWrap = document.getElementById('qmAccountWrap');
     const accBtn = document.getElementById('qmAccountBtn');
     if (accWrap && accBtn) {
@@ -1099,7 +1133,11 @@
         root.setProperty('--qm-page-bg', `hsl(${avgHue}, ${Math.max(26, avgSat - 10)}%, 88%)`);
     }
 
-    window.addEventListener('load', applyAdaptivePalette);
+    window.addEventListener('load', function () {
+        applyAdaptivePalette();
+        restoreScrollPos();
+    });
+    window.addEventListener('pageshow', restoreScrollPos);
 })();
 </script>
 
