@@ -155,7 +155,7 @@
                                 type="text"
                                 name="full_name"
                                 value="{{ profile.full_name|default:user.first_name }}"
-                                placeholder="Apna naam likhein"
+                                placeholder="अपना नाम लिखें |"
                                 required
                             >
                         </div>
@@ -169,7 +169,7 @@
                                 value="{{ profile.mobile_no|default:'' }}"
                                 maxlength="10"
                                 pattern="[0-9]{10}"
-                                placeholder="10-digit mobile number"
+                                placeholder="10-डिजिट मोबाइल नम्बर |"
                                 required
                             >
                         </div>
@@ -179,7 +179,7 @@
                             <textarea
                                 name="address"
                                 rows="2"
-                                placeholder="Ghar ka pata / landmark likhein"
+                                placeholder="घर का पता / लैंडमार्क लिखें |"
                                 required
                             >{{ profile.address|default:'' }}</textarea>
                         </div>

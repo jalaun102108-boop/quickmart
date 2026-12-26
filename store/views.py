@@ -644,7 +644,7 @@ def login_view(request):
                 return redirect(next_url)
             return redirect('store_home')
 
-        messages.error(request, 'Galat mobile number ya password hai.')
+        messages.error(request, 'गलत मोबाइल नम्बर या पासवर्ड है |')
 
     return render(request, 'store/login.html', {'next': next_url})
 

@@ -6,12 +6,20 @@
     <title>Helpline &amp; Support — QuickMart</title>
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; font-family: Arial, sans-serif; }
-        body { background: #f4f6f8; color: #1c1c1c; padding-bottom: 40px; }
+        body {
+            color: #1c1c1c;
+            padding-bottom: 40px;
+            min-height: 100vh;
+            background:
+                radial-gradient(circle at 12% 15%, rgba(253, 224, 71, 0.22), transparent 36%),
+                radial-gradient(circle at 88% 85%, rgba(12, 131, 31, 0.14), transparent 40%),
+                linear-gradient(160deg, #e8f8ec 0%, #f4f6f8 55%, #dcfce7 100%);
+        }
 
         .qm-top-strip {
-            background: #e8f8ec;
-            color: #065f46;
-            border-bottom: 1px solid #bbf7d0;
+            background: #042f2e;
+            color: #fde047;
+            border-bottom: 1px solid #065f46;
             font-size: 13px;
             font-weight: 800;
             text-align: center;
@@ -84,10 +92,10 @@
             border-radius: 14px;
             padding: 18px 16px;
             margin-bottom: 14px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+            box-shadow: 0 4px 14px rgba(4, 47, 46, 0.06);
         }
         .hero-card h1 { font-size: 20px; font-weight: 900; color: #111827; margin-bottom: 6px; }
-        .hero-card p { font-size: 13px; color: #4b5563; line-height: 1.5; margin-bottom: 14px; }
+        .hero-card p { font-size: 13.5px; color: #374151; line-height: 1.55; margin-bottom: 14px; }
 
         .action-row { display: flex; flex-wrap: wrap; gap: 10px; }
         .call-btn {
@@ -144,7 +152,7 @@
         .faq-item { padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
         .faq-item:last-child { border-bottom: none; }
         .faq-q { font-size: 13.5px; font-weight: 800; color: #111827; margin-bottom: 3px; }
-        .faq-a { font-size: 12.5px; color: #4b5563; line-height: 1.45; }
+        .faq-a { font-size: 12.5px; color: #4b5563; line-height: 1.5; }
     </style>
 </head>
 <body>
@@ -178,7 +186,7 @@
     <div class="hero-card">
         <h1>QuickMart Helpline</h1>
         <p>
-            Order status, delivery slot, pack/rate, ya kisi bhi sahayata ke liye aap seedha call ya WhatsApp kar sakte hain.
+            ऑर्डर की स्थिति, डिलीवरी स्लॉट, पैक/रेट या किसी भी सहायता के लिए आप सीधे कॉल या व्हाट्सऐप कर सकते हैं।
         </p>
         <div class="action-row">
             <a href="tel:+{{ support.phone_tel }}" class="call-btn">&#9742; Call {{ support.phone_display }}</a>
@@ -191,33 +199,33 @@
         <div class="info-card">
             <div class="info-label">Support Hours</div>
             <div class="info-val">{{ support.timings }}</div>
-            <div class="info-note">Har din customer sahayata uplabdh</div>
+            <div class="info-note">हर दिन ग्राहक सहायता उपलब्ध</div>
         </div>
         <div class="info-card">
             <div class="info-label">Helpline Phone</div>
             <div class="info-val">{{ support.phone_display }}</div>
-            <div class="info-note">Order ID ke saath call karein</div>
+            <div class="info-note">ऑर्डर आईडी के साथ कॉल करें</div>
         </div>
         <div class="info-card">
             <div class="info-label">Email Support</div>
             <div class="info-val">{{ support.email }}</div>
-            <div class="info-note">General queries &amp; feedback</div>
+            <div class="info-note">सामान्य पूछताछ व सुझाव के लिए</div>
         </div>
     </div>
 
     <div class="faq-card">
-        <h2>Aksar Pooche Jaane Wale Sawaal</h2>
+        <h2>Frequently Asked Questions</h2>
         <div class="faq-item">
-            <div class="faq-q">Mera order kab tak deliver hoga?</div>
-            <div class="faq-a">Aapke order ki scheduled delivery date aur time slot aap <strong>My Orders</strong> page par dekh sakte hain.</div>
+            <div class="faq-q">मेरा ऑर्डर कब तक डिलीवर होगा?</div>
+            <div class="faq-a">आपके ऑर्डर की निर्धारित डिलीवरी तारीख और समय स्लॉट आप <strong>My Orders</strong> पेज पर देख सकते हैं।</div>
         </div>
         <div class="faq-item">
-            <div class="faq-q">Kya main placed order cancel kar sakta hoon?</div>
-            <div class="faq-a">Haan, jab tak order <strong>Pending</strong> status mein hai, aap <strong>My Orders</strong> se cancel kar sakte hain.</div>
+            <div class="faq-q">क्या मैं दिया गया ऑर्डर कैंसिल कर सकता हूँ?</div>
+            <div class="faq-a">हाँ, जब तक ऑर्डर <strong>Pending</strong> स्थिति में है, आप <strong>My Orders</strong> से कैंसिल कर सकते हैं।</div>
         </div>
         <div class="faq-item">
-            <div class="faq-q">Agar kisi item ya rate mein dikkat aaye to kya karein?</div>
-            <div class="faq-a">Upar diye gaye helpline number ya WhatsApp par Order # ke saath turant sampark karein.</div>
+            <div class="faq-q">अगर किसी आइटम या रेट में दिक़्क़त आए तो क्या करें?</div>
+            <div class="faq-a">ऊपर दिए गए हेल्पलाइन नंबर या व्हाट्सऐप पर ऑर्डर नंबर (#) के साथ तुरंत संपर्क करें।</div>
         </div>
     </div>
 </div>
